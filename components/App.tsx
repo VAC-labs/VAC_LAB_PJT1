@@ -70,26 +70,42 @@ export default function App() {
   const [notices, setNotices] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
 
-  const loadUnits = useCallback(async (side: "s" | "c", address: string) => {
-    if (!address.trim()) return null;
+  /** 선택한 동의 호 목록 */
+  const loadHos = useCallback(async (side: "s" | "c", address: string, dong: string) => {
+    const setUnits = side === "s" ? setSUnits : setCUnits;
+    const setHo = side === "s" ? setSHo : setCHo;
+    setHo("");
+    if (!dong) return;
     try {
-      const u = await getJson<UnitList>(`/api/building/units?address=${encodeURIComponent(address)}`);
-      const first = u.dongs[0];
-      if (side === "s") {
-        setSUnits(u);
-        setSDong(first?.dong ?? "");
-        setSHo(first?.hos[0] ?? "");
-      } else {
-        setCUnits(u);
-        setCDong(first?.dong ?? "");
-        setCHo(first?.hos[0] ?? "");
-      }
-      return u;
+      const u = await getJson<UnitList>(
+        `/api/building/units?address=${encodeURIComponent(address)}&dong=${encodeURIComponent(dong)}`
+      );
+      const hos = u.dongs.find((d) => d.dong === dong)?.hos ?? [];
+      setUnits((prev) => (prev ? { ...prev, dongs: prev.dongs.map((d) => (d.dong === dong ? { ...d, hos } : d)) } : prev));
+      setHo(hos[0] ?? "");
     } catch (e) {
-      setNotices((n) => [...n, `${side === "s" ? "본건" : "사례"} 동·호 목록: ${(e as Error).message}`]);
-      return null;
+      setNotices((n) => [...n, `${side === "s" ? "본건" : "사례"} 호 목록: ${(e as Error).message}`]);
     }
   }, []);
+
+  /** 동 목록 → 첫 동의 호 목록 */
+  const loadUnits = useCallback(
+    async (side: "s" | "c", address: string) => {
+      if (!address.trim()) return null;
+      try {
+        const u = await getJson<UnitList>(`/api/building/units?address=${encodeURIComponent(address)}`);
+        const first = u.dongs[0]?.dong ?? "";
+        (side === "s" ? setSUnits : setCUnits)(u);
+        (side === "s" ? setSDong : setCDong)(first);
+        await loadHos(side, address, first);
+        return u;
+      } catch (e) {
+        setNotices((n) => [...n, `${side === "s" ? "본건" : "사례"} 동 목록: ${(e as Error).message}`]);
+        return null;
+      }
+    },
+    [loadHos]
+  );
 
   function changeType(t: PropertyType) {
     setType(t);
@@ -357,11 +373,16 @@ export default function App() {
     );
   }
 
-  const unitSelect = (units: UnitList | null, dong: string, ho: string, setDong: (v: string) => void, setHo: (v: string) => void) => {
+  const unitSelect = (side: "s" | "c") => {
+    const units = side === "s" ? sUnits : cUnits;
+    const dong = side === "s" ? sDong : cDong;
+    const ho = side === "s" ? sHo : cHo;
+    const setDong = side === "s" ? setSDong : setCDong;
+    const setHo = side === "s" ? setSHo : setCHo;
     const hos = units?.dongs.find((d) => d.dong === dong)?.hos ?? [];
     return (
       <>
-        <select className="sel small" value={dong} onChange={(e) => { setDong(e.target.value); setHo(units?.dongs.find((d) => d.dong === e.target.value)?.hos[0] ?? ""); }}>
+        <select className="sel small" value={dong} onChange={(e) => { setDong(e.target.value); loadHos(side, side === "s" ? sAddr : cAddr, e.target.value); }}>
           <option value="">동</option>
           {units?.dongs.map((d) => <option key={d.dong} value={d.dong}>{d.dong === "-" ? "(동 없음)" : d.dong}</option>)}
         </select>
@@ -387,6 +408,7 @@ export default function App() {
       </header>
 
       <div className="searchbar">
+        <div className="search-main">
         <select className="sel type" value={type} onChange={(e) => changeType(e.target.value as PropertyType)}>
           <option value="land">토지</option>
           <option value="unit">구분건물</option>
@@ -394,24 +416,28 @@ export default function App() {
         <label className="lbl"><i className="dot red" />본건</label>
         <input
           className="addr"
+          title={sAddr}
           value={sAddr}
           onChange={(e) => setSAddr(e.target.value)}
           onBlur={() => type === "unit" && loadUnits("s", sAddr)}
           onKeyDown={(e) => e.key === "Enter" && search()}
         />
-        {type === "unit" && unitSelect(sUnits, sDong, sHo, setSDong, setSHo)}
+        {type === "unit" && unitSelect("s")}
         <label className="lbl"><i className="dot blue" />사례</label>
         <input
           className="addr"
+          title={cAddr}
           value={cAddr}
           onChange={(e) => setCAddr(e.target.value)}
           onBlur={() => type === "unit" && loadUnits("c", cAddr)}
           onKeyDown={(e) => e.key === "Enter" && search()}
         />
-        {type === "unit" && unitSelect(cUnits, cDong, cHo, setCDong, setCHo)}
+        {type === "unit" && unitSelect("c")}
         <button className="btn-primary" onClick={search} disabled={loading}>
           {loading ? "조회 중…" : "위치 조회"}
         </button>
+        </div>
+        <div className="search-side">
         <button className="btn-pdf" onClick={exportPdf}>
           <svg width="16" height="18" viewBox="0 0 18 20" aria-hidden="true">
             <path d="M3 1h8l5 5v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" fill="#fff" stroke="#c0392b" strokeWidth="1.4" />
@@ -420,6 +446,7 @@ export default function App() {
           </svg>
           PDF 내보내기
         </button>
+        </div>
       </div>
 
       <main className="body">

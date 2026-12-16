@@ -17,8 +17,13 @@ async function call(op: string, geo: Geo, extra: Record<string, string> = {}) {
     pageNo: "1",
     ...extra,
   });
-  const res = await fetch(`${HUB}/${op}?${q}`, { next: { revalidate: 86400 } });
-  if (!res.ok) throw new Error(`건축물대장 ${op} 실패 (${res.status})`);
+  let res: Response | null = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    res = await fetch(`${HUB}/${op}?${q}`, { next: { revalidate: 86400 } });
+    if (res.status !== 429) break;
+    await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+  }
+  if (!res || !res.ok) throw new Error(`건축물대장 ${op} 실패 (${res?.status})`);
   const text = await res.text();
   let json: any;
   try {
@@ -32,14 +37,14 @@ async function call(op: string, geo: Geo, extra: Record<string, string> = {}) {
   return { list, total: Number(body?.totalCount || list.length) };
 }
 
-/** 한 페이지 최대 100건 → 나머지 페이지를 10개씩 병렬 조회 (최대 200페이지) */
+/** 한 페이지 최대 100건 → 나머지 페이지를 4개씩 병렬 조회 (최대 200페이지) */
 async function callAll(op: string, geo: Geo, extra: Record<string, string> = {}) {
   const first = await call(op, geo, extra);
   const all = [...first.list];
   const pages = Math.min(Math.ceil(first.total / 100), 200);
-  for (let start = 2; start <= pages; start += 10) {
+  for (let start = 2; start <= pages; start += 4) {
     const batch = [];
-    for (let p = start; p < start + 10 && p <= pages; p++) batch.push(call(op, geo, { ...extra, pageNo: String(p) }));
+    for (let p = start; p < start + 4 && p <= pages; p++) batch.push(call(op, geo, { ...extra, pageNo: String(p) }));
     for (const res of await Promise.all(batch)) all.push(...res.list);
   }
   return all;
@@ -47,21 +52,30 @@ async function callAll(op: string, geo: Geo, extra: Record<string, string> = {})
 
 const clean = (s: unknown) => String(s ?? "").trim();
 
-/** 전유부 → 동/호 목록 */
-export async function unitList(geo: Geo) {
-  const rows = await callAll("getBrExposInfo", geo);
-  const map = new Map<string, Set<string>>();
-  for (const r of rows) {
-    const dong = clean(r.dongNm) || "-";
-    const ho = clean(r.hoNm);
-    if (!ho) continue;
-    if (!map.has(dong)) map.set(dong, new Set());
-    map.get(dong)!.add(ho);
+const sortKo = (a: string, b: string) => a.localeCompare(b, "ko", { numeric: true });
+
+/** 동 목록 (표제부 기준). 동 구분이 없으면 "-" */
+export async function dongList(geo: Geo) {
+  const titles = await callAll("getBrTitleInfo", geo);
+  const dongs = new Set<string>();
+  for (const t of titles) {
+    if (clean(t.mainAtchGbCdNm) === "부속건축물") continue;
+    dongs.add(clean(t.dongNm) || "-");
   }
-  const sortKo = (a: string, b: string) => a.localeCompare(b, "ko", { numeric: true });
-  return [...map.entries()]
-    .sort((a, b) => sortKo(a[0], b[0]))
-    .map(([dong, hos]) => ({ dong, hos: [...hos].sort(sortKo) }));
+  return [...dongs].sort(sortKo);
+}
+
+/** 선택한 동의 호 목록 (전유부) */
+export async function hoList(geo: Geo, dong: string) {
+  const d = dong === "-" ? "" : dong;
+  const rows = await callAll("getBrExposInfo", geo, d ? { dongNm: d } : {});
+  const hos = new Set<string>();
+  for (const r of rows) {
+    if (d && clean(r.dongNm) !== d) continue;
+    const ho = clean(r.hoNm);
+    if (ho) hos.add(ho);
+  }
+  return [...hos].sort(sortKo);
 }
 
 /** 표제부 + 전유공용면적 → 건물요인·개별요인 */
