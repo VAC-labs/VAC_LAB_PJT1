@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import PinLogin from "./PinLogin";
 
-export const metadata: Metadata = { title: "VAC lab. | 밸류맵감정평가법인" };
+export const metadata: Metadata = { title: "VAAS | 밸류맵감정평가법인" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;

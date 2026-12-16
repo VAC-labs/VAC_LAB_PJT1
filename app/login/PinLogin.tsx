@@ -83,8 +83,8 @@ export default function PinLogin({ next }: { next: string }) {
     <div className="login">
       <div className="login-box">
         <img className="login-logo" src="/vm-logo-white.png" alt="밸류맵감정평가법인" />
-        <h1 className="login-title">VAC lab.</h1>
-        <p className="login-sub">부동산 가치형성요인 비교</p>
+        <h1 className="login-title">VAAS</h1>
+        <p className="login-sub">Valuemap Appraisal Assistance System</p>
 
         <form
           className="login-form"

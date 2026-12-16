@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Logo from "./Logo";
 import MenuDrawer from "./MenuDrawer";
 import KakaoMap from "./KakaoMap";
@@ -42,6 +42,23 @@ const pair = (a?: string | null, b?: string | null) => (a && b ? `(${a}/${b})` :
 
 const norm = (v: string | null | undefined) => (v ?? "").replace(/\s+/g, "").trim();
 const lines = (v: Cell) => (v === null ? [] : Array.isArray(v) ? v : [v]);
+
+const PRINT_W = 718; // A4 세로 여백 10mm 기준 본문 폭(px)
+const PRINT_MAP_H = 420;
+
+function preparePrintMap() {
+  const el = document.querySelector<HTMLElement>(".map-wrap");
+  if (!el) return;
+  const { width, height } = el.getBoundingClientRect();
+  if (!width || !height) return;
+  const scale = PRINT_W / width;
+  const offset = Math.max(0, (height * scale - PRINT_MAP_H) / 2);
+  const root = document.documentElement.style;
+  root.setProperty("--map-w", `${width}px`);
+  root.setProperty("--map-h", `${height}px`);
+  root.setProperty("--map-scale", String(scale));
+  root.setProperty("--map-shift", `${-offset}px`);
+}
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -120,16 +137,28 @@ export default function App() {
     [loadHos]
   );
 
+  /** 토지/구분건물 전환: 주소와 조회 결과를 모두 초기화 */
   function changeType(t: PropertyType) {
     setType(t);
     setRatios({});
     setTouched({});
     setOverrides({});
     setSummaryEdit(null);
-    if (t === "unit") {
-      if (!sUnits) loadUnits("s", sAddr);
-      if (!cUnits) loadUnits("c", cAddr);
-    }
+    setSAddr("");
+    setCAddr("");
+    setSUnits(null);
+    setCUnits(null);
+    setSDong("");
+    setSHo("");
+    setCDong("");
+    setCHo("");
+    unitsAddr.current = { s: "", c: "" };
+    setSLand(null);
+    setCLand(null);
+    setSBld(null);
+    setCBld(null);
+    setBijun(null);
+    setNotices([]);
   }
 
   async function search() {
@@ -315,6 +344,12 @@ export default function App() {
   const showBijun = type === "land";
   const isDemo = sLand?.demo || cLand?.demo;
 
+  // 브라우저 메뉴(Ctrl+P)로 인쇄할 때도 같은 처리
+  useEffect(() => {
+    window.addEventListener("beforeprint", preparePrintMap);
+    return () => window.removeEventListener("beforeprint", preparePrintMap);
+  }, []);
+
   /** 우세·열세 항목만 모은 비교문구 */
   const summary = useMemo(() => {
     const sup: string[] = [];
@@ -345,14 +380,13 @@ export default function App() {
   const summaryText = summaryEdit && summaryEdit.base === summary ? summaryEdit.text : summary;
 
   /** A4 세로: 지도 크기를 인쇄용으로 맞춘 뒤 타일이 그려지면 인쇄 */
-  async function exportPdf() {
-    const root = document.documentElement;
-    root.classList.add("printing");
-    window.dispatchEvent(new Event("vac:relayout"));
-    await new Promise((r) => setTimeout(r, 900));
+  /**
+   * PDF: 화면의 지도를 다시 그리지 않고 그대로 축소해 넣음 (축척·중심 동일).
+   * 인쇄 폭(718px)에 맞게 줄이고, 높이가 넘치면 위아래를 같은 만큼 잘라 가운데를 유지.
+   */
+  function exportPdf() {
+    preparePrintMap();
     window.print();
-    root.classList.remove("printing");
-    window.dispatchEvent(new Event("vac:relayout"));
   }
 
   function copySummary() {
@@ -437,7 +471,7 @@ export default function App() {
       </header>
 
       <div className="searchbar">
-        <div className="search-main" style={{ width: `calc(100% + ${(Number(showS) + Number(showC)) * 164}px)` }}>
+        <div className="search-main" style={{ width: `calc(100% + ${(Number(showS) + Number(showC)) * 184}px)` }}>
         <select className="sel type" value={type} onChange={(e) => changeType(e.target.value as PropertyType)}>
           <option value="land">토지</option>
           <option value="unit">구분건물</option>
