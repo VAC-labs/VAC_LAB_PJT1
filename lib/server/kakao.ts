@@ -22,7 +22,7 @@ export async function geocode(query: string): Promise<Geo> {
     headers: headers(),
     cache: "no-store",
   });
-  if (!res.ok) throw new Error(`카카오 주소검색 실패 (${res.status})`);
+  if (!res.ok) throw new Error(`카카오 주소검색 실패 (${res.status}) ${(await res.text()).slice(0, 200)}`);
   const json = await res.json();
   const doc = json.documents?.[0];
   if (!doc) throw new Error(`주소를 찾을 수 없습니다: ${query}`);
@@ -45,7 +45,7 @@ export async function nearestSubway(x: number, y: number) {
     `${KAKAO}/search/category.json?category_group_code=SW8&x=${x}&y=${y}&radius=20000&sort=distance&size=1`,
     { headers: headers(), next: { revalidate: 86400 } }
   );
-  if (!res.ok) throw new Error(`카카오 지하철역 검색 실패 (${res.status})`);
+  if (!res.ok) throw new Error(`카카오 지하철역 검색 실패 (${res.status}) ${(await res.text()).slice(0, 200)}`);
   const json = await res.json();
   const doc = json.documents?.[0];
   if (!doc) return null;
