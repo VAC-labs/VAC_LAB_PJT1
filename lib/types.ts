@@ -30,6 +30,8 @@ export interface LandInfo {
   landUses: { name: string; relation: string }[];
   price: { value: number; year: string } | null;
   subway: { name: string; distance: number } | null;
+  /** 필지 경계 (경도,위도) 링 목록 */
+  parcel: [number, number][][] | null;
   errors?: string[];
 }
 
@@ -67,9 +69,11 @@ export interface BijunResult {
   shape: number | null;
   height: number | null;
   useSit: number | null;
-  /** 가로조건 = 도로접면 */
+  /** 접면(각지/한면) = 도로접면 배율 ÷ 가로(도로 등급) 배율 */
+  side: number | null;
+  /** 가로조건 = 같은 접면 기준 도로 등급 배율 (같은 등급이면 1.00) */
   street: number | null;
-  /** 획지조건 = 형상 × 고저 */
+  /** 획지조건 = 형상 × 접면 × 고저 */
   lot: number | null;
   /** 환경조건 = 토지이용상황 */
   env: number | null;

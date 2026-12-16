@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { geocode, nearestSubway } from "@/lib/server/kakao";
-import { landCharacteristics, landPrice, landUses } from "@/lib/server/vworld";
+import { landCharacteristics, landPrice, landUses, parcelGeometry } from "@/lib/server/vworld";
 import { isMock, mockLand } from "@/lib/server/mock";
 import { makePnu, normalizeHeight, normalizeRoad, normalizeShape, normalizeUseSit } from "@/lib/normalize";
 import type { LandInfo } from "@/lib/types";
@@ -26,11 +26,12 @@ export async function GET(req: Request) {
     const pnu = makePnu(geo.bcode, geo.mountain, geo.bun, geo.ji);
     const errors: string[] = [];
 
-    const [chr, uses, price, subway] = await Promise.all([
+    const [chr, uses, price, subway, parcel] = await Promise.all([
       settle(landCharacteristics(pnu), errors),
       settle(landUses(pnu), errors),
       settle(landPrice(pnu), errors),
       settle(nearestSubway(geo.x, geo.y), errors),
+      settle(parcelGeometry(pnu), errors),
     ]);
 
     const road = normalizeRoad(chr?.roadSide);
@@ -59,6 +60,7 @@ export async function GET(req: Request) {
       landUses: uses ?? [],
       price: price ?? (chr?.price ? { value: chr.price, year: chr.stdrYear } : null),
       subway: subway ?? null,
+      parcel: parcel ?? null,
       errors: errors.length ? errors : undefined,
     };
     return NextResponse.json(data);

@@ -41,6 +41,7 @@ export function mockLand(address: string): LandInfo {
     ],
     price: { value: isCase ? 47_800_000 : 52_300_000, year: "2026" },
     subway: isCase ? { name: "삼성역 2호선", distance: 120 } : { name: "삼성역 2호선", distance: 610 },
+    parcel: null,
   };
 }
 
@@ -75,6 +76,7 @@ export function mockBijun(): BijunResult {
     year: "2026",
     giyuk: "상업지역",
     road: 0.95,
+    side: 1.0,
     shape: 0.98,
     height: 1.0,
     useSit: 1.0,

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ATTR, getMatrix, lookup, resolveModel } from "@/lib/server/reb";
 import { isMock, mockBijun } from "@/lib/server/mock";
 import type { BijunResult, BijunSide } from "@/lib/types";
+import { roadBaseKey } from "@/lib/normalize";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export async function POST(req: Request) {
 
   const empty: BijunResult = {
     year: null, giyuk: null, road: null, shape: null, height: null, useSit: null,
-    street: null, lot: null, env: null,
+    side: null, street: null, lot: null, env: null,
   };
   try {
     const model = await resolveModel(body.bcode, body.zone);
@@ -42,6 +43,10 @@ export async function POST(req: Request) {
     ]);
 
     const r = lookup(road, body.case.roadKey, body.subject.roadKey);
+    // 가로조건: 같은 '한면' 기준으로 도로 등급만 비교 → 같은 등급이면 1.00
+    const street = lookup(road, roadBaseKey(body.case.roadKey), roadBaseKey(body.subject.roadKey));
+    // 접면(각지/한면): 전체 도로접면 배율에서 등급 차이를 뺀 나머지
+    const side = r !== null && street ? round(r / street) : null;
     const s = lookup(shape, body.case.shapeKey, body.subject.shapeKey);
     const h = lookup(height, body.case.height, body.subject.height);
     const u = lookup(useSit, body.case.useSitKey, body.subject.useSitKey);
@@ -53,8 +58,9 @@ export async function POST(req: Request) {
       shape: s,
       height: h,
       useSit: u,
-      street: r,
-      lot: s !== null || h !== null ? round((s ?? 1) * (h ?? 1)) : null,
+      side,
+      street,
+      lot: s !== null || h !== null || side !== null ? round((s ?? 1) * (side ?? 1) * (h ?? 1)) : null,
       env: u,
     };
     return NextResponse.json(result);

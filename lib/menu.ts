@@ -13,7 +13,7 @@ export interface MenuItem {
 export const MENU: MenuItem[] = [
   { category: "부동산", title: "권리분석", href: "" },
   { category: "부동산", title: "실거래가 분석", href: "" },
-  { category: "토지", title: "가치형성요인 비교", href: "/", current: true },
+  { category: "부동산", title: "가치형성요인 비교", href: "/", current: true },
   { category: "토지", title: "지적 개황도", href: "" },
   { category: "토지", title: "상세 위치도", href: "" },
   { category: "건물", title: "재조달원가 분석", href: "" },

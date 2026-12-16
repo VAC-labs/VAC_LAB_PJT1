@@ -8,9 +8,10 @@ declare global {
   }
 }
 
-type Pt = { x: number; y: number } | null;
+type Pt = { x: number; y: number; parcel?: [number, number][][] | null } | null;
 const KEY = process.env.NEXT_PUBLIC_KAKAO_JS_KEY;
 const DEFAULT = { x: 127.0587, y: 37.5105 }; // 삼성동
+const BASE_LEVEL = 3; // 축척 50m
 
 let loader: Promise<void> | null = null;
 function loadSdk() {
@@ -51,7 +52,7 @@ export default function KakaoMap({ subject, compare }: { subject: Pt; compare: P
       .then(() => {
         if (!alive || !box.current || map.current) return;
         const k = window.kakao.maps;
-        map.current = new k.Map(box.current, { center: new k.LatLng(DEFAULT.y, DEFAULT.x), level: 4 });
+        map.current = new k.Map(box.current, { center: new k.LatLng(DEFAULT.y, DEFAULT.x), level: BASE_LEVEL });
         map.current.addControl(new k.ZoomControl(), k.ControlPosition.TOPLEFT);
         draw();
       })
@@ -71,6 +72,15 @@ export default function KakaoMap({ subject, compare }: { subject: Pt; compare: P
     const add = (p: Pt, label: string, kind: "subject" | "case") => {
       if (!p) return;
       const pos = new k.LatLng(p.y, p.x);
+      // 지적선(필지 경계)
+      for (const ring of p.parcel ?? []) {
+        const path = ring.map(([x, y]) => new k.LatLng(y, x));
+        const color = kind === "subject" ? "#e5383b" : "#1f6feb";
+        const poly = new k.Polygon({ path, strokeWeight: 3, strokeColor: color, strokeOpacity: 0.95, fillColor: color, fillOpacity: 0.08 });
+        poly.setMap(map.current);
+        overlays.current.push(poly);
+        path.forEach((ll: any) => bounds.extend(ll));
+      }
       const o = new k.CustomOverlay({ position: pos, content: pin(label, kind), yAnchor: 1.25, zIndex: kind === "subject" ? 3 : 2 });
       o.setMap(map.current);
       overlays.current.push(o);
@@ -78,11 +88,17 @@ export default function KakaoMap({ subject, compare }: { subject: Pt; compare: P
     };
     add(subject, "본건", "subject");
     add(compare, "사례", "case");
-    if (subject && compare) map.current.setBounds(bounds, 80, 80, 80, 80);
-    else if (subject || compare) map.current.setCenter(bounds.getSouthWest());
+    if (!subject && !compare) return;
+    // 기본 50m 축척을 유지하고, 두 필지가 한 화면에 안 들어올 때만 축소
+    map.current.setBounds(bounds, 80, 80, 80, 80);
+    if (map.current.getLevel() < BASE_LEVEL) {
+      const c = map.current.getCenter();
+      map.current.setLevel(BASE_LEVEL);
+      map.current.setCenter(c);
+    }
   }
 
-  useEffect(draw, [subject?.x, subject?.y, compare?.x, compare?.y]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(draw, [subject?.x, subject?.y, compare?.x, compare?.y, subject?.parcel, compare?.parcel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const k = window.kakao?.maps;

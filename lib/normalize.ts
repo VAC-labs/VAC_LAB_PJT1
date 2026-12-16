@@ -95,3 +95,14 @@ export function totalSentence(ratio: number) {
   if (v === "대등") return "본건이 사례와 대등합니다.";
   return `본건이 사례 대비 ${v}합니다.`;
 }
+
+/** 도로접면 비준표 라벨 → 같은 등급의 '한면' 라벨 (가로조건 비교용) */
+export function roadBaseKey(key: string | null) {
+  if (!key) return null;
+  if (key.startsWith("광대")) return "광대한면";
+  if (key.startsWith("중로")) return "중로한면";
+  if (key.startsWith("소로")) return "소로한면";
+  const m = key.match(/^세[로각]\((가|불)\)$/);
+  if (m) return `세로(${m[1]})`;
+  return key; // 맹지
+}

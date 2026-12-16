@@ -66,3 +66,31 @@ export async function landPrice(pnu: string) {
   if (!row) return null;
   return { value: Number(row.pblntfPclnd), year: String(row.stdrYear) };
 }
+
+/** 연속지적도 필지 경계 (EPSG:4326) */
+export async function parcelGeometry(pnu: string): Promise<[number, number][][] | null> {
+  const key = process.env.VWORLD_KEY;
+  if (!key) throw new Error("VWORLD_KEY 환경변수가 없습니다.");
+  const q = new URLSearchParams({
+    service: "data",
+    version: "2.0",
+    request: "GetFeature",
+    data: "LP_PA_CBND_BUBUN",
+    key,
+    domain: process.env.VWORLD_DOMAIN || "",
+    attrFilter: `pnu:=:${pnu}`,
+    geometry: "true",
+    attribute: "false",
+    format: "json",
+    crs: "EPSG:4326",
+    size: "1",
+  });
+  const res = await fetch(`https://api.vworld.kr/req/data?${q}`, { next: { revalidate: 86400 } });
+  if (!res.ok) throw new Error(`브이월드 지적도 실패 (${res.status})`);
+  const json = await res.json();
+  const geom = json?.response?.result?.featureCollection?.features?.[0]?.geometry;
+  if (!geom) return null;
+  const polys: number[][][][] = geom.type === "MultiPolygon" ? geom.coordinates : geom.type === "Polygon" ? [geom.coordinates] : [];
+  // 각 폴리곤의 외곽 링만 사용
+  return polys.map((p) => p[0].map(([x, y]) => [x, y] as [number, number]));
+}

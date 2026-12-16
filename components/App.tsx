@@ -5,7 +5,7 @@ import Logo from "./Logo";
 import MenuDrawer from "./MenuDrawer";
 import KakaoMap from "./KakaoMap";
 import { COMPANY } from "@/lib/menu";
-import { rowSentence, totalSentence } from "@/lib/normalize";
+import { roadBaseKey, totalSentence, verdict } from "@/lib/normalize";
 import type { BijunResult, BuildingInfo, LandInfo, PropertyType, UnitList } from "@/lib/types";
 
 type Cell = string | string[] | null;
@@ -15,20 +15,29 @@ interface Item {
   s: Cell;
   c: Cell;
   manual?: boolean;
+  /** 목록을 집합으로 비교 (행정조건) */
+  setCompare?: boolean;
+  bijun?: { value: number | null; note?: string };
 }
 interface Group {
   id: string;
   title: string;
-  sentenceLabel: string;
   items: Item[];
-  bijun?: { value: number | null; note?: string };
+  /** 요약 문구 괄호 안에 값 대신 항목명을 쓸지 */
+  summaryByLabel?: boolean;
+  /** 요약 문구에 괄호를 붙이지 않음 */
+  noSummaryDetail?: boolean;
   tall?: boolean;
 }
 
 const fmtNum = (n: number | null | undefined, unit = "") =>
   n === null || n === undefined ? null : `${n.toLocaleString("ko-KR")}${unit}`;
-const fmtDist = (s: LandInfo["subway"]): Cell => (s ? [s.name, `직선 ${s.distance.toLocaleString("ko-KR")}m`] : null);
-const fmtPrice = (p: LandInfo["price"]): Cell => (p ? [`${p.value.toLocaleString("ko-KR")}원/㎡`, `${p.year}년 기준`] : null);
+const fmtDist = (s: LandInfo["subway"]): Cell => (s ? [`${s.distance.toLocaleString("ko-KR")}m`, `(${s.name})`] : null);
+const fmtPrice = (p: LandInfo["price"]): Cell => (p ? [`${p.value.toLocaleString("ko-KR")}원/㎡`, `(${p.year}년)`] : null);
+const pair = (a?: string | null, b?: string | null) => (a && b ? `(${a}/${b})` : undefined);
+
+const norm = (v: string | null | undefined) => (v ?? "").replace(/\s+/g, "").trim();
+const lines = (v: Cell) => (v === null ? [] : Array.isArray(v) ? v : [v]);
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -56,9 +65,10 @@ export default function App() {
   const [ratios, setRatios] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const [summaryEdit, setSummaryEdit] = useState<{ base: string; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [notices, setNotices] = useState<string[]>([]);
-  const [copied, setCopied] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const loadUnits = useCallback(async (side: "s" | "c", address: string) => {
     if (!address.trim()) return null;
@@ -86,6 +96,7 @@ export default function App() {
     setRatios({});
     setTouched({});
     setOverrides({});
+    setSummaryEdit(null);
     if (t === "unit") {
       if (!sUnits) loadUnits("s", sAddr);
       if (!cUnits) loadUnits("c", cAddr);
@@ -146,19 +157,6 @@ export default function App() {
         });
         if (b?.error) errs.push(`비준표: ${b.error}`);
         setBijun(b);
-        // 비준표 값이 있으면 사용자가 손대지 않은 비율 칸에 기본값으로 채움
-        if (b) {
-          setRatios((r) => {
-            const next = { ...r };
-            const fill: [string, number | null][] = [
-              ["street", b.street],
-              ["env", b.env],
-              ["lot", b.lot],
-            ];
-            for (const [id, v] of fill) if (v !== null && !touched[id]) next[id] = v.toFixed(2);
-            return next;
-          });
-        }
       }
     } finally {
       setNotices(errs);
@@ -170,8 +168,6 @@ export default function App() {
     const s = sLand;
     const c = cLand;
     if (type === "land") {
-      const lot = (l: LandInfo | null): Cell =>
-        l ? [`형상  ${l.shape ?? "-"}`, `접면  ${l.roadSide ?? "-"}`, `고저  ${l.height ?? "-"}`] : null;
       const admin = (l: LandInfo | null): Cell =>
         l
           ? [
@@ -179,24 +175,36 @@ export default function App() {
               ...l.landUses.filter((u) => u.name !== l.zone).map((u) => (u.relation ? `${u.name} (${u.relation})` : u.name)),
             ]
           : null;
-      const lotNote =
-        bijun && (bijun.shape !== null || bijun.height !== null)
-          ? `형상 ${bijun.shape?.toFixed(2) ?? "-"} × 고저 ${bijun.height?.toFixed(2) ?? "-"}`
-          : undefined;
       return [
-        { id: "street", title: "가로조건", sentenceLabel: "가로조건", items: [{ key: "road", s: s?.roadGrade ?? null, c: c?.roadGrade ?? null }], bijun: { value: bijun?.street ?? null, note: s?.roadKey && c?.roadKey ? `${c.roadKey} → ${s.roadKey}` : undefined } },
-        { id: "access", title: "접근조건", sentenceLabel: "접근조건", items: [{ key: "subway", s: fmtDist(s?.subway ?? null), c: fmtDist(c?.subway ?? null) }] },
-        { id: "env", title: "환경조건", sentenceLabel: "환경조건", items: [{ key: "useSit", s: s?.useSit ?? null, c: c?.useSit ?? null }], bijun: { value: bijun?.env ?? null, note: s?.useSitKey && c?.useSitKey ? `${c.useSitKey} → ${s.useSitKey}` : undefined } },
-        { id: "lot", title: "획지조건", sentenceLabel: "획지조건", items: [{ key: "lot", s: lot(s), c: lot(c) }], bijun: { value: bijun?.lot ?? null, note: lotNote } },
-        { id: "admin", title: "행정조건", sentenceLabel: "행정조건", items: [{ key: "admin", s: admin(s), c: admin(c) }], tall: true },
-        { id: "etc", title: "기타조건", sentenceLabel: "기타조건", items: [{ key: "price", s: fmtPrice(s?.price ?? null), c: fmtPrice(c?.price ?? null) }] },
+        {
+          id: "street", title: "가로조건",
+          items: [{ key: "road", s: s?.roadGrade ?? null, c: c?.roadGrade ?? null,
+            bijun: { value: bijun?.street ?? null, note: pair(roadBaseKey(s?.roadKey ?? null), roadBaseKey(c?.roadKey ?? null)) } }],
+        },
+        { id: "access", title: "접근조건", items: [{ key: "subway", s: fmtDist(s?.subway ?? null), c: fmtDist(c?.subway ?? null) }] },
+        {
+          id: "env", title: "환경조건",
+          items: [{ key: "useSit", s: s?.useSit ?? null, c: c?.useSit ?? null,
+            bijun: { value: bijun?.env ?? null, note: pair(s?.useSitKey, c?.useSitKey) } }],
+        },
+        {
+          id: "lot", title: "획지조건",
+          items: [
+            { key: "shape", label: "형상", s: s?.shape ?? null, c: c?.shape ?? null, bijun: { value: bijun?.shape ?? null, note: pair(s?.shapeKey, c?.shapeKey) } },
+            { key: "side", label: "접면", s: s?.roadSide ?? null, c: c?.roadSide ?? null, bijun: { value: bijun?.side ?? null, note: pair(s?.roadKey, c?.roadKey) } },
+            { key: "height", label: "고저", s: s?.height ?? null, c: c?.height ?? null, bijun: { value: bijun?.height ?? null, note: pair(s?.height, c?.height) } },
+          ],
+        },
+        { id: "admin", title: "행정조건", items: [{ key: "admin", s: admin(s), c: admin(c), setCompare: true }], tall: true, noSummaryDetail: true },
+        { id: "etc", title: "기타조건", items: [{ key: "price", s: fmtPrice(s?.price ?? null), c: fmtPrice(c?.price ?? null) }] },
       ];
     }
     const sb = sBld;
     const cb = cBld;
+    const floor = (b: BuildingInfo | null) => (b?.floor ? `${b.floor}${b.totalFloors ? ` / ${b.totalFloors}층` : ""}` : null);
     return [
       {
-        id: "ext", title: "외부요인", sentenceLabel: "외부요인",
+        id: "ext", title: "외부요인", summaryByLabel: true,
         items: [
           { key: "price", label: "공시지가", s: fmtPrice(s?.price ?? null), c: fmtPrice(c?.price ?? null) },
           { key: "road", label: "접면도로", s: s?.roadKey ?? null, c: c?.roadKey ?? null },
@@ -204,7 +212,7 @@ export default function App() {
         ],
       },
       {
-        id: "bld", title: "건물요인", sentenceLabel: "건물요인",
+        id: "bld", title: "건물요인", summaryByLabel: true,
         items: [
           { key: "structure", label: "구조", s: sb?.structure ?? null, c: cb?.structure ?? null },
           { key: "purpose", label: "용도", s: sb?.purpose ?? null, c: cb?.purpose ?? null },
@@ -215,15 +223,46 @@ export default function App() {
         ],
       },
       {
-        id: "ind", title: "개별요인", sentenceLabel: "개별요인",
+        id: "ind", title: "개별요인", summaryByLabel: true,
         items: [
-          { key: "floor", label: "층수", s: sb?.floor ? `${sb.floor}${sb.totalFloors ? ` / ${sb.totalFloors}층` : ""}` : null, c: cb?.floor ? `${cb.floor}${cb.totalFloors ? ` / ${cb.totalFloors}층` : ""}` : null },
+          { key: "floor", label: "층수", s: floor(sb), c: floor(cb) },
           { key: "area", label: "전유면적(㎡)", s: fmtNum(sb?.exclusiveArea), c: fmtNum(cb?.exclusiveArea) },
           { key: "aspect", label: "향", s: null, c: null, manual: true },
         ],
       },
     ];
   }, [type, sLand, cLand, sBld, cBld, bijun]);
+
+  /** 사용자가 고친 값까지 반영한 표시값 */
+  const shown = useCallback(
+    (item: Item, side: "s" | "c"): Cell => {
+      const v = side === "s" ? item.s : item.c;
+      if (Array.isArray(v)) return v;
+      const o = overrides[`${item.key}:${side}`];
+      return o !== undefined ? o : v;
+    },
+    [overrides]
+  );
+
+  /** 본건·사례 차이: 줄 단위 true = 다름 */
+  const diffOf = useCallback(
+    (item: Item) => {
+      const s = lines(shown(item, "s"));
+      const c = lines(shown(item, "c"));
+      if (!s.length || !c.length) return { s: s.map(() => false), c: c.map(() => false), any: false };
+      if (item.setCompare) {
+        const sSet = new Set(s.map((t) => norm(t)));
+        const cSet = new Set(c.map((t) => norm(t)));
+        const sd = s.map((t) => !cSet.has(norm(t)));
+        const cd = c.map((t) => !sSet.has(norm(t)));
+        return { s: sd, c: cd, any: sd.some(Boolean) || cd.some(Boolean) };
+      }
+      const n = Math.max(s.length, c.length);
+      const d = Array.from({ length: n }, (_, i) => norm(s[i]) !== norm(c[i]));
+      return { s: s.map((_, i) => d[i]), c: c.map((_, i) => d[i]), any: d.some(Boolean) };
+    },
+    [shown]
+  );
 
   const ratioOf = (id: string) => {
     const v = parseFloat(ratios[id] ?? "1");
@@ -233,25 +272,56 @@ export default function App() {
   const showBijun = type === "land";
   const isDemo = sLand?.demo || cLand?.demo;
 
-  function copy(id: string, text: string) {
-    navigator.clipboard?.writeText(text);
-    setCopied(id);
-    setTimeout(() => setCopied((v) => (v === id ? null : v)), 1200);
+  /** 우세·열세 항목만 모은 비교문구 */
+  const summary = useMemo(() => {
+    const sup: string[] = [];
+    const inf: string[] = [];
+    for (const g of groups) {
+      const v = verdict(ratioOf(g.id));
+      if (v === "대등") continue;
+      const changed = g.items.filter((it) => diffOf(it).any);
+      let detail = "";
+      if (!g.noSummaryDetail && changed.length) {
+        if (g.summaryByLabel) detail = `(${changed.map((it) => it.label).join("·")})`;
+        else {
+          const first = (it: Item, side: "s" | "c") => (lines(shown(it, side))[0] ?? "").replace("/㎡", "");
+          const sv = changed.map((it) => first(it, "s")).filter(Boolean).join("·");
+          const cv = changed.map((it) => first(it, "c")).filter(Boolean).join("·");
+          if (sv && cv) detail = `(${sv}/${cv})`;
+        }
+      }
+      (v === "우세" ? sup : inf).push(`${g.title}${detail}`);
+    }
+    if (!sup.length && !inf.length) return "본건은 사례와 제반 조건이 대등합니다.";
+    const part = (arr: string[], word: string) => `${arr.join(", ")}에서 ${word}`;
+    if (sup.length && inf.length) return `본건은 사례 대비 ${part(sup, "우세하고")}, ${part(inf, "열세합니다")}.`;
+    return `본건은 사례 대비 ${sup.length ? part(sup, "우세합니다") : part(inf, "열세합니다")}.`;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups, ratios, diffOf, shown]);
+
+  const summaryText = summaryEdit && summaryEdit.base === summary ? summaryEdit.text : summary;
+
+  function copySummary() {
+    navigator.clipboard?.writeText(summaryText);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1200);
   }
 
   function renderCell(item: Item, side: "s" | "c") {
     const v = side === "s" ? item.s : item.c;
-    const key = `${item.key}:${side}`;
+    const d = diffOf(item);
+    const flags = side === "s" ? d.s : d.c;
     if (Array.isArray(v)) {
       return (
-        <div className={`cell-box list ${v.length <= 3 && !item.key.startsWith("admin") ? "center" : ""}`}>
-          {v.length ? v.map((t) => <div key={t}>{t}</div>) : <span className="muted">-</span>}
+        <div className={`cell-box list ${!item.setCompare ? "center" : ""}`}>
+          {v.length ? v.map((t, i) => <div key={t + i} className={flags[i] ? "diff" : ""}>{t}</div>) : <span className="muted">-</span>}
         </div>
       );
     }
+    const key = `${item.key}:${side}`;
     return (
       <input
-        className="cell-box"
+        className={`cell-box ${flags[0] ? "diff" : ""}`}
         value={overrides[key] ?? v ?? ""}
         placeholder={item.manual ? "직접 입력" : ""}
         onChange={(e) => setOverrides((o) => ({ ...o, [key]: e.target.value }))}
@@ -315,7 +385,7 @@ export default function App() {
           {loading ? "조회 중…" : "위치 조회"}
         </button>
         <button className="btn-pdf" onClick={() => window.print()}>
-          <svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true">
+          <svg width="16" height="18" viewBox="0 0 18 20" aria-hidden="true">
             <path d="M3 1h8l5 5v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" fill="#fff" stroke="#c0392b" strokeWidth="1.4" />
             <rect x="0.5" y="10" width="12" height="6" rx="1" fill="#e03131" />
             <text x="6.5" y="14.8" fontSize="4.6" fontWeight="700" fill="#fff" textAnchor="middle">PDF</text>
@@ -327,14 +397,7 @@ export default function App() {
       <main className="body">
         <section className="left">
           <div className="section-head">
-            <h2>{type === "land" ? "토지" : "구분건물"} 가치형성요인 비교</h2>
-            <p className="source">
-              {type === "land"
-                ? "토지특성·토지이용계획·공시지가: 국토교통부 브이월드 · 지하철역 거리: 카카오 로컬 기준 직선거리"
-                : "건물정보: 국토교통부 건축물대장 · 공시지가·접면도로: 국토교통부 브이월드 · 접근성: 카카오 로컬 기준 직선거리"}
-              {showBijun && bijun?.year && bijun.giyuk && ` · 비준표: 한국부동산원 ${bijun.year}년 ${bijun.giyuk}`}
-              {isDemo && <span className="demo">데모 데이터</span>}
-            </p>
+            <h2>{type === "land" ? "토지" : "구분건물"} 가치형성요인 비교{isDemo && <span className="demo">데모 데이터</span>}</h2>
             {notices.length > 0 && (
               <ul className="notices">
                 {notices.map((n) => <li key={n}>{n}</li>)}
@@ -345,43 +408,41 @@ export default function App() {
           <div className="card table-card">
             <table className={`cmp ${type}`}>
               <colgroup>
-                {type === "unit" ? (<><col className="c-group" /><col className="c-item" /></>) : <col className="c-item-land" />}
-                <col className="c-val" />
-                <col className="c-val" />
+                <col className="c-group" />
+                <col className="c-item" />
+                <col />
+                <col />
                 <col className="c-ratio" />
                 {showBijun && <col className="c-bijun" />}
-                <col />
               </colgroup>
               <thead>
                 <tr>
-                  <th colSpan={type === "unit" ? 2 : 1}>비교항목</th>
+                  <th colSpan={2}>비교항목</th>
                   <th><i className="dot red" />본건</th>
                   <th><i className="dot blue" />사례</th>
-                  <th className="ratio-h">{type === "unit" ? <>본건/사례<br />비교치</> : "본건/사례"}</th>
+                  <th className="ratio-h">본건/사례</th>
                   {showBijun && <th>비준표</th>}
-                  <th>비교문구</th>
                 </tr>
               </thead>
               <tbody>
                 {groups.map((g) => {
-                  const r = ratioOf(g.id);
-                  const sentence = rowSentence(g.sentenceLabel, r);
+                  const single = g.items.length === 1 && !g.items[0].label;
                   return g.items.map((item, i) => (
                     <tr key={`${g.id}-${item.key}`} className={`${i === 0 ? "g-first" : ""} ${g.tall ? "tall" : ""}`}>
-                      {type === "unit" ? (
+                      {single ? (
+                        <th className="g-title" colSpan={2}>{g.title}</th>
+                      ) : (
                         <>
                           {i === 0 && <th className="g-title" rowSpan={g.items.length}>{g.title}</th>}
                           <th className="i-title">{item.label}</th>
                         </>
-                      ) : (
-                        <th className="i-title land">{g.title}</th>
                       )}
                       <td className="val">{renderCell(item, "s")}</td>
                       <td className="val">{renderCell(item, "c")}</td>
                       {i === 0 && (
                         <td className="ratio" rowSpan={g.items.length}>
                           <input
-                            className="ratio-input"
+                            className={`ratio-input ${touched[g.id] ? "" : "pending"}`}
                             inputMode="decimal"
                             value={ratios[g.id] ?? "1.00"}
                             onChange={(e) => {
@@ -395,36 +456,14 @@ export default function App() {
                           />
                         </td>
                       )}
-                      {showBijun && i === 0 && (
-                        <td className="bijun" rowSpan={g.items.length}>
-                          {g.bijun?.value != null ? (
-                            <button
-                              className="bijun-val"
-                              title="클릭하면 본건/사례 비율에 적용"
-                              onClick={() => {
-                                setRatios((x) => ({ ...x, [g.id]: g.bijun!.value!.toFixed(2) }));
-                                setTouched((t) => ({ ...t, [g.id]: false }));
-                              }}
-                            >
-                              <strong>{g.bijun.value.toFixed(2)}</strong>
-                              {g.bijun.note && <span>{g.bijun.note}</span>}
-                            </button>
+                      {showBijun && (
+                        <td className="bijun">
+                          {item.bijun?.value != null ? (
+                            <div className="bijun-val">
+                              <strong>{item.bijun.value.toFixed(2)}</strong>
+                              {item.bijun.note && <span>{item.bijun.note}</span>}
+                            </div>
                           ) : null}
-                        </td>
-                      )}
-                      {i === 0 && (
-                        <td className="sentence" rowSpan={g.items.length}>
-                          <div className="sentence-box">
-                            <span>{sentence}</span>
-                            <button className="copy" onClick={() => copy(g.id, sentence)} aria-label="문구 복사">
-                              {copied === g.id ? "✓" : (
-                                <svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true">
-                                  <rect x="3.5" y="3.5" width="8" height="8" rx="1.3" fill="none" stroke="currentColor" strokeWidth="1.2" />
-                                  <path d="M9 2.2V2a1 1 0 0 0-1-1H2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.3" fill="none" stroke="currentColor" strokeWidth="1.2" />
-                                </svg>
-                              )}
-                            </button>
-                          </div>
                         </td>
                       )}
                     </tr>
@@ -435,16 +474,57 @@ export default function App() {
           </div>
 
           <div className="card total">
-            <div className="total-label">개별요인 비교치</div>
-            <div className="total-right">
-              <span>{totalSentence(total)}</span>
-              <strong>{total.toFixed(3)}</strong>
+            <div className="total-row">
+              <div className="total-label">개별요인 비교치</div>
+              <div className="total-right">
+                <span>{totalSentence(total)}</span>
+                <strong>{total.toFixed(3)}</strong>
+              </div>
+            </div>
+            <div className="summary">
+              <textarea
+                className="summary-text"
+                rows={2}
+                value={summaryText}
+                onChange={(e) => setSummaryEdit({ base: summary, text: e.target.value })}
+              />
+              <button className="copy summary-copy" onClick={copySummary} aria-label="비교문구 복사" title="복사">
+                {copied ? "✓" : (
+                  <svg width="14" height="14" viewBox="0 0 13 13" aria-hidden="true">
+                    <rect x="3.5" y="3.5" width="8" height="8" rx="1.3" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                    <path d="M9 2.2V2a1 1 0 0 0-1-1H2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.3" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                  </svg>
+                )}
+              </button>
             </div>
           </div>
+
+          <footer className="source">
+            <div className="source-title">자료 출처</div>
+            {type === "land" ? (
+              <ul>
+                <li>토지특성·토지이용계획·개별공시지가·지적도: 국토교통부 브이월드</li>
+                <li>지하철역 거리: 카카오 로컬 기준 직선거리</li>
+                <li>
+                  비준표: 한국부동산원 토지가격비준표
+                  {bijun?.year && bijun.giyuk ? ` (${bijun.year}년, ${bijun.giyuk})` : ""}
+                </li>
+              </ul>
+            ) : (
+              <ul>
+                <li>건물정보: 국토교통부 건축물대장</li>
+                <li>공시지가·접면도로: 국토교통부 브이월드</li>
+                <li>접근성: 카카오 로컬 기준 직선거리</li>
+              </ul>
+            )}
+          </footer>
         </section>
 
         <section className="right">
-          <KakaoMap subject={sLand ? { x: sLand.x, y: sLand.y } : null} compare={cLand ? { x: cLand.x, y: cLand.y } : null} />
+          <KakaoMap
+            subject={sLand ? { x: sLand.x, y: sLand.y, parcel: sLand.parcel } : null}
+            compare={cLand ? { x: cLand.x, y: cLand.y, parcel: cLand.parcel } : null}
+          />
         </section>
       </main>
     </div>
