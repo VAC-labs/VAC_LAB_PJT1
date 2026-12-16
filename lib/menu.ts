@@ -21,5 +21,7 @@ export const MENU: MenuItem[] = [
 ];
 
 export const COMPANY = "밸류맵감정평가법인";
-/** 상단 바 우측 표기 */
+/** 메뉴 드로워 부제 */
 export const BRAND = "VAC lab.";
+/** 상단 바 우측 문구 */
+export const HEADER_NOTE = "데이터로 가치를 읽는 새로운 시작 © 2026 밸류맵감정평가법인 All rights reserved";

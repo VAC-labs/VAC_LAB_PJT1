@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import Logo from "./Logo";
 import MenuDrawer from "./MenuDrawer";
 import KakaoMap from "./KakaoMap";
-import { BRAND } from "@/lib/menu";
+import { HEADER_NOTE } from "@/lib/menu";
 import { roadBaseKey, totalSentence, verdict } from "@/lib/normalize";
 import type { BijunResult, BuildingInfo, LandInfo, PropertyType, UnitList } from "@/lib/types";
 
@@ -404,7 +404,7 @@ export default function App() {
         </button>
         <div className="divider" />
         <h1>부동산 가치형성요인 비교</h1>
-        <div className="company">{BRAND}</div>
+        <div className="company">{HEADER_NOTE}</div>
       </header>
 
       <div className="searchbar">
@@ -452,7 +452,7 @@ export default function App() {
       <main className="body">
         <section className="left">
           <div className="section-head">
-            <h2>{type === "land" ? "토지" : "구분건물"} 가치형성요인 비교{isDemo && <span className="demo">데모 데이터</span>}</h2>
+            {isDemo && <span className="demo">데모 데이터</span>}
             {notices.length > 0 && (
               <ul className="notices">
                 {notices.map((n) => <li key={n}>{n}</li>)}

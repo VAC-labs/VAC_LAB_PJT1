@@ -30,7 +30,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .logo-btn:hover { background: #f1f4f9; }
 .divider { width: 1px; height: 26px; background: var(--line); margin: 0 20px 0 18px; }
 .topbar h1 { font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -0.3px; }
-.company { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.company { margin-left: auto; font-size: 12px; font-weight: 400; color: #8b919a; letter-spacing: -0.1px; }
 
 /* ── 검색 바 ── */
 /* 본문과 같은 2열 그리드 → 위치 조회 버튼 오른쪽 끝 = 표 오른쪽 끝 */
@@ -55,7 +55,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ── 본문 ── */
 .body { flex: 1; display: grid; grid-template-columns: minmax(780px, 52%) 1fr; min-height: 0; }
-.left { background: var(--bg); padding: 28px 18px 24px; overflow: auto; border-right: 1px solid var(--line); }
+.left { background: var(--bg); padding: 20px 18px 24px; overflow: auto; border-right: 1px solid var(--line); }
 .right { position: relative; min-height: 0; }
 
 .section-head h2 { font-size: 16px; font-weight: 700; margin: 0 0 8px; }
@@ -63,7 +63,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .source { margin: 22px 2px 0; font-size: 11.5px; color: var(--muted); line-height: 1.7; }
 .source-title { font-weight: 700; color: var(--ink-2); margin-bottom: 2px; }
 .source ul { margin: 0; padding-left: 16px; }
-.demo { margin-left: 8px; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #fff4d6; color: #92400e; font-weight: 600; }
+.demo { display: inline-block; margin-bottom: 10px; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #fff4d6; color: #92400e; font-weight: 600; }
 .notices { margin: -4px 0 16px; padding: 10px 14px 10px 28px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; color: #9a3412; font-size: 12px; line-height: 1.6; }
 
 .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; }
