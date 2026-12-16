@@ -46,6 +46,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .dot.red { background: var(--red); }
 .dot.blue { background: var(--pt-blue); }
 .addr { height: 42px; flex: 1; min-width: 0; border: 1px solid #d1d5db; border-radius: 6px; padding: 0 10px; font-size: 14px; }
+.addr::placeholder { color: #9ca3af; }
+.addr:focus::placeholder { color: transparent; }
 .addr:focus, .sel:focus, .cell-box:focus, .ratio-input:focus { outline: 2px solid #bcd3ff; outline-offset: -1px; border-color: var(--blue); }
 .btn-primary { height: 42px; padding: 0 20px; border: 0; border-radius: 6px; background: var(--blue); color: #fff; font-weight: 700; cursor: pointer; margin-left: 4px; white-space: nowrap; flex: none; }
 .btn-primary:hover { background: var(--blue-dark); }
@@ -190,7 +192,7 @@ a.drawer-item:hover { background: #f3f6fc; }
   .right { order: 2; position: relative; width: 718px; height: 400px; margin-top: 12px; border: 1px solid var(--line); }
   .map-wrap { inset: auto; top: 0; left: 0; width: 718px; height: 400px; }
   .searchbar { order: 3; display: block; padding: 10px 0; border-bottom: 0; }
-  .search-main { padding: 0; gap: 6px; }
+  .search-main { padding: 0; gap: 6px; width: auto !important; }
   .search-side { display: none; }
   .searchbar .addr { flex: 1; min-width: 0; max-width: none; height: 32px; font-size: 12px; }
   .searchbar .sel { height: 32px; font-size: 12px; }

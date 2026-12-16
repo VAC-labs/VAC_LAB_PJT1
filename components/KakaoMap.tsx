@@ -10,7 +10,7 @@ declare global {
 
 type Pt = { x: number; y: number; parcel?: [number, number][][] | null } | null;
 const KEY = process.env.NEXT_PUBLIC_KAKAO_JS_KEY;
-const DEFAULT = { x: 127.0587, y: 37.5105 }; // 삼성동
+const DEFAULT = { x: 126.997153, y: 37.483122 }; // 서울 서초구 방배동 908-28
 const BASE_LEVEL = 3; // 축척 50m
 
 let loader: Promise<void> | null = null;

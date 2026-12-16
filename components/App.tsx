@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Logo from "./Logo";
 import MenuDrawer from "./MenuDrawer";
 import KakaoMap from "./KakaoMap";
@@ -53,8 +53,10 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
 export default function App() {
   const [type, setType] = useState<PropertyType>("land");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [sAddr, setSAddr] = useState("서울특별시 강남구 영동대로 513");
-  const [cAddr, setCAddr] = useState("서울특별시 강남구 테헤란로 521");
+  const [sAddr, setSAddr] = useState("");
+  const [cAddr, setCAddr] = useState("");
+  /** 동 목록을 마지막으로 불러온 주소 (같은 주소면 다시 부르지 않음) */
+  const unitsAddr = useRef<{ s: string; c: string }>({ s: "", c: "" });
   const [sUnits, setSUnits] = useState<UnitList | null>(null);
   const [cUnits, setCUnits] = useState<UnitList | null>(null);
   const [sDong, setSDong] = useState("");
@@ -95,16 +97,23 @@ export default function App() {
   /** 동 목록 → 첫 동의 호 목록 */
   const loadUnits = useCallback(
     async (side: "s" | "c", address: string) => {
-      if (!address.trim()) return null;
+      const addr = address.trim();
+      if (!addr || unitsAddr.current[side] === addr) return null;
+      unitsAddr.current[side] = addr;
+      const who = side === "s" ? "본건" : "사례";
       try {
-        const u = await getJson<UnitList>(`/api/building/units?address=${encodeURIComponent(address)}`);
+        const u = await getJson<UnitList>(`/api/building/units?address=${encodeURIComponent(addr)}`);
+        if (!u.dongs.length) {
+          setNotices((n) => [...n, `${who}: 구분건물(집합건물) 정보가 없는 주소입니다.`]);
+        }
         const first = u.dongs[0]?.dong ?? "";
         (side === "s" ? setSUnits : setCUnits)(u);
         (side === "s" ? setSDong : setCDong)(first);
         await loadHos(side, address, first);
         return u;
       } catch (e) {
-        setNotices((n) => [...n, `${side === "s" ? "본건" : "사례"} 동 목록: ${(e as Error).message}`]);
+        unitsAddr.current[side] = "";
+        setNotices((n) => [...n, `${who} 동 목록: ${(e as Error).message}`]);
         return null;
       }
     },
@@ -124,6 +133,10 @@ export default function App() {
   }
 
   async function search() {
+    if (!sAddr.trim() || !cAddr.trim()) {
+      setNotices(["본건과 사례의 주소를 입력하세요."]);
+      return;
+    }
     setLoading(true);
     setNotices([]);
     setOverrides({});
@@ -406,6 +419,10 @@ export default function App() {
     );
   };
 
+  // 동/호 선택상자는 구분건물이고 동 목록이 있을 때만 → 그만큼 검색줄이 오른쪽으로 늘어남
+  const showS = type === "unit" && !!sUnits?.dongs.length;
+  const showC = type === "unit" && !!cUnits?.dongs.length;
+
   return (
     <div className="app">
       <MenuDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
@@ -420,7 +437,7 @@ export default function App() {
       </header>
 
       <div className="searchbar">
-        <div className="search-main">
+        <div className="search-main" style={{ width: `calc(100% + ${(Number(showS) + Number(showC)) * 164}px)` }}>
         <select className="sel type" value={type} onChange={(e) => changeType(e.target.value as PropertyType)}>
           <option value="land">토지</option>
           <option value="unit">구분건물</option>
@@ -430,21 +447,29 @@ export default function App() {
           className="addr"
           title={sAddr}
           value={sAddr}
-          onChange={(e) => setSAddr(e.target.value)}
+          placeholder="주소를 입력하세요."
+          onChange={(e) => {
+            setSAddr(e.target.value);
+            if (sUnits) { setSUnits(null); setSDong(""); setSHo(""); unitsAddr.current.s = ""; }
+          }}
           onBlur={() => type === "unit" && loadUnits("s", sAddr)}
-          onKeyDown={(e) => e.key === "Enter" && search()}
+          onKeyDown={(e) => e.key === "Enter" && (type === "unit" ? loadUnits("s", sAddr) : search())}
         />
-        {type === "unit" && unitSelect("s")}
+        {showS && unitSelect("s")}
         <label className="lbl"><i className="dot blue" />사례</label>
         <input
           className="addr"
           title={cAddr}
           value={cAddr}
-          onChange={(e) => setCAddr(e.target.value)}
+          placeholder="주소를 입력하세요."
+          onChange={(e) => {
+            setCAddr(e.target.value);
+            if (cUnits) { setCUnits(null); setCDong(""); setCHo(""); unitsAddr.current.c = ""; }
+          }}
           onBlur={() => type === "unit" && loadUnits("c", cAddr)}
-          onKeyDown={(e) => e.key === "Enter" && search()}
+          onKeyDown={(e) => e.key === "Enter" && (type === "unit" ? loadUnits("c", cAddr) : search())}
         />
-        {type === "unit" && unitSelect("c")}
+        {showC && unitSelect("c")}
         <button className="btn-primary" onClick={search} disabled={loading}>
           {loading ? "조회 중…" : "위치 조회"}
         </button>
