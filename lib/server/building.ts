@@ -1,0 +1,103 @@
+import type { Geo } from "./kakao";
+
+const HUB = "https://apis.data.go.kr/1613000/BldRgstHubService";
+
+async function call(op: string, geo: Geo, extra: Record<string, string> = {}) {
+  const key = process.env.DATA_GO_KR_KEY;
+  if (!key) throw new Error("DATA_GO_KR_KEY 환경변수가 없습니다.");
+  const q = new URLSearchParams({
+    serviceKey: key,
+    sigunguCd: geo.bcode.slice(0, 5),
+    bjdongCd: geo.bcode.slice(5, 10),
+    platGbCd: geo.mountain ? "1" : "0",
+    bun: geo.bun.padStart(4, "0"),
+    ji: geo.ji.padStart(4, "0"),
+    _type: "json",
+    numOfRows: "1000",
+    pageNo: "1",
+    ...extra,
+  });
+  const res = await fetch(`${HUB}/${op}?${q}`, { next: { revalidate: 86400 } });
+  if (!res.ok) throw new Error(`건축물대장 ${op} 실패 (${res.status})`);
+  const text = await res.text();
+  let json: any;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error(`건축물대장 응답 오류: ${text.slice(0, 120)}`);
+  }
+  const body = json?.response?.body;
+  const items = body?.items?.item;
+  const list = !items ? [] : Array.isArray(items) ? items : [items];
+  return { list, total: Number(body?.totalCount || list.length) };
+}
+
+async function callAll(op: string, geo: Geo, extra: Record<string, string> = {}) {
+  const first = await call(op, geo, extra);
+  const all = [...first.list];
+  const pages = Math.min(Math.ceil(first.total / 1000), 10);
+  for (let p = 2; p <= pages; p++) all.push(...(await call(op, geo, { ...extra, pageNo: String(p) })).list);
+  return all;
+}
+
+const clean = (s: unknown) => String(s ?? "").trim();
+
+/** 전유부 → 동/호 목록 */
+export async function unitList(geo: Geo) {
+  const rows = await callAll("getBrExposInfo", geo);
+  const map = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const dong = clean(r.dongNm) || "-";
+    const ho = clean(r.hoNm);
+    if (!ho) continue;
+    if (!map.has(dong)) map.set(dong, new Set());
+    map.get(dong)!.add(ho);
+  }
+  const sortKo = (a: string, b: string) => a.localeCompare(b, "ko", { numeric: true });
+  return [...map.entries()]
+    .sort((a, b) => sortKo(a[0], b[0]))
+    .map(([dong, hos]) => ({ dong, hos: [...hos].sort(sortKo) }));
+}
+
+/** 표제부 + 전유공용면적 → 건물요인·개별요인 */
+export async function buildingDetail(geo: Geo, dong: string, ho: string) {
+  const titles = await callAll("getBrTitleInfo", geo);
+  const d = dong === "-" ? "" : dong;
+  const title =
+    titles.find((t) => clean(t.dongNm) === d) ||
+    titles.find((t) => d && clean(t.dongNm).replace(/동$/, "") === d.replace(/동$/, "")) ||
+    titles.find((t) => clean(t.mainAtchGbCdNm) === "주건축물") ||
+    titles[0];
+
+  const areas = await callAll("getBrExposPubuseAreaInfo", geo, { ...(d ? { dongNm: d } : {}), hoNm: ho });
+  const mine = areas.filter((a) => clean(a.hoNm) === ho && (!d || clean(a.dongNm) === d));
+  const excl = mine.filter((a) => clean(a.exposPubuseGbCdNm).includes("전유"));
+  const exclusiveArea = excl.reduce((s, a) => s + Number(a.area || 0), 0) || null;
+  const floorRow = excl[0] || mine[0];
+
+  const num = (v: unknown) => (v === undefined || v === null || v === "" ? 0 : Number(v));
+  const parking = title
+    ? num(title.indrMechUtcnt) + num(title.indrAutoUtcnt) + num(title.oudrMechUtcnt) + num(title.oudrAutoUtcnt)
+    : null;
+  const elevators = title ? num(title.rideUseElvtCnt) + num(title.emgenUseElvtCnt) : null;
+  const apr = clean(title?.useAprDay);
+
+  let floor: string | null = null;
+  if (floorRow) {
+    const n = clean(floorRow.flrNo);
+    const under = clean(floorRow.flrGbCdNm).includes("지하");
+    floor = n ? `${under ? "B" : ""}${n}층` : clean(floorRow.flrNoNm) || null;
+  }
+
+  return {
+    structure: clean(title?.strctCdNm) || null,
+    purpose: clean(title?.mainPurpsCdNm) || null,
+    approvalDate: apr.length === 8 ? `${apr.slice(0, 4)}-${apr.slice(4, 6)}-${apr.slice(6, 8)}` : apr || null,
+    households: title ? num(title.hhldCnt) || num(title.hoCnt) || null : null,
+    parking,
+    elevators,
+    floor,
+    totalFloors: title ? num(title.grndFlrCnt) || null : null,
+    exclusiveArea: exclusiveArea ? Math.round(exclusiveArea * 100) / 100 : null,
+  };
+}
