@@ -534,7 +534,7 @@ export default function App() {
               <div className="total-label">개별요인 비교치</div>
               <div className="total-right">
                 <span>{totalSentence(total)}</span>
-                <strong>{total.toFixed(3)}</strong>
+                <strong className={`total-num v-${verdict(total)}`}>{total.toFixed(3)}</strong>
               </div>
             </div>
             <div className="summary">

@@ -123,6 +123,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .total-label { font-weight: 700; font-size: 14px; }
 .total-right { display: flex; align-items: center; gap: 16px; font-size: 14px; }
 .total-right strong { font-size: 30px; font-weight: 800; letter-spacing: -0.5px; }
+.total-num.v-우세 { color: var(--blue); }
+.total-num.v-열세 { color: var(--red); }
+.total-num.v-대등 { color: var(--ink); }
 .muted { color: var(--muted); }
 
 /* ── 지도 ── */
