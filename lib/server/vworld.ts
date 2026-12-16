@@ -94,3 +94,28 @@ export async function parcelGeometry(pnu: string): Promise<[number, number][][] 
   // 각 폴리곤의 외곽 링만 사용
   return polys.map((p) => p[0].map(([x, y]) => [x, y] as [number, number]));
 }
+
+/**
+ * 공동주택가격 (공시가격) — 동·호 단위
+ * 동/호 표기가 "101동"/"101" 등으로 다를 수 있어 몇 가지 형태로 시도
+ */
+export async function apartPrice(pnu: string, dong: string, ho: string) {
+  const strip = (v: string, suffix: string) => v.replace(new RegExp(`${suffix}$`), "");
+  const dongs = dong === "-" ? [""] : [dong, strip(dong, "동")];
+  const hos = [ho, strip(ho, "호")];
+  const thisYear = new Date().getFullYear();
+  for (const stdrYear of [String(thisYear), String(thisYear - 1)]) {
+    for (const d of dongs) {
+      for (const h of hos) {
+        const params: Record<string, string> = { pnu, stdrYear, hoNm: h };
+        if (d) params.dongNm = d;
+        const json = await call("getApartHousingPriceAttr", params);
+        const rows = fields(json, "apartHousingPrices");
+        const row = rows.find((r) => String(r.hoNm ?? "").replace(/호$/, "") === strip(h, "호")) ?? rows[0];
+        const value = Number(row?.pblntfPc);
+        if (row && value > 0) return { value, year: String(row.stdrYear ?? stdrYear) };
+      }
+    }
+  }
+  return null;
+}

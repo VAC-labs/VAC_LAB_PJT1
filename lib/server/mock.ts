@@ -13,6 +13,7 @@ export function mockLand(address: string): LandInfo {
   return {
     demo: true,
     address,
+    jibunAddress: isCase ? "서울특별시 강남구 삼성동 159-8" : "서울특별시 강남구 삼성동 159",
     x: isCase ? 127.0586 : 127.0589,
     y: isCase ? 37.5085 : 37.5124,
     pnu: isCase ? "1168010500100160000" : "1168010500101590000",
@@ -68,6 +69,7 @@ export function mockBuilding(address: string, ho: string): BuildingInfo {
     floor: `${parseInt(ho, 10) >= 1000 ? Math.floor(parseInt(ho, 10) / 100) : Math.floor(parseInt(ho, 10) / 100) || 1}층`,
     totalFloors: isCase ? 20 : 25,
     exclusiveArea: isCase ? 84.97 : 114.82,
+    aptPrice: { value: isCase ? 1_320_000_000 : 1_874_000_000, year: "2026" },
   };
 }
 

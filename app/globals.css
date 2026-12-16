@@ -81,6 +81,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .cmp.unit col.c-group { width: 66px; }
 .cmp.unit col.c-item { width: 94px; }
 .cmp col.c-ratio { width: 84px; }
+/* 구분건물: 본건 : 사례 : 본건/사례 = 4 : 4 : 2 */
+.cmp.unit col.c-val { width: 33.4%; }
+.cmp.unit col.c-ratio { width: 16.7%; }
 .cmp col.c-bijun { width: 318px; }
 .cmp thead th { height: 52px; font-size: 13px; font-weight: 600; color: var(--ink-2); background: #fafbfc; border-bottom: 1px solid var(--line); }
 .cmp thead th.ratio-h { color: var(--blue); background: var(--ratio-bg); line-height: 1.35; }
@@ -210,6 +213,8 @@ a.drawer-item:hover { background: #f3f6fc; }
   .cmp.unit col.c-group { width: 56px; }
   .cmp.unit col.c-item { width: 78px; }
   .cmp col.c-ratio { width: 56px; }
+  .cmp.unit col.c-val { width: 33.4%; }
+  .cmp.unit col.c-ratio { width: 16.7%; }
   .cmp col.c-bijun { width: 228px; }
   .cmp .g-title, .cmp .i-title { font-size: 11.5px; }
   .cmp thead th { height: 32px; font-size: 11.5px; }

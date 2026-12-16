@@ -3,6 +3,8 @@ export type PropertyType = "land" | "unit";
 export interface LandInfo {
   demo?: boolean;
   address: string;
+  /** 전체 지번 주소 */
+  jibunAddress?: string;
   x: number; // 경도
   y: number; // 위도
   pnu: string;
@@ -37,6 +39,8 @@ export interface LandInfo {
 
 export interface UnitList {
   demo?: boolean;
+  /** 전체 지번 주소 */
+  address?: string;
   dongs: { dong: string; hos: string[] }[];
 }
 
@@ -51,6 +55,8 @@ export interface BuildingInfo {
   floor: string | null;
   totalFloors: number | null;
   exclusiveArea: number | null;
+  /** 공동주택가격 (공시가격) */
+  aptPrice?: { value: number; year: string } | null;
   errors?: string[];
 }
 

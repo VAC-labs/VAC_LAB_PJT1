@@ -38,6 +38,8 @@ const fmtNum = (n: number | null | undefined, unit = "") =>
   n === null || n === undefined ? null : `${n.toLocaleString("ko-KR")}${unit}`;
 const fmtDist = (s: LandInfo["subway"]): Cell => (s ? [`${s.distance.toLocaleString("ko-KR")}m`, `(${s.name})`] : null);
 const fmtPrice = (p: LandInfo["price"]): Cell => (p ? [`${p.value.toLocaleString("ko-KR")}원/㎡`, `(${p.year}년)`] : null);
+const fmtApt = (p?: { value: number; year: string } | null): Cell =>
+  p ? [`${p.value.toLocaleString("ko-KR")}원`, `(${p.year}년)`] : null;
 const pair = (a?: string | null, b?: string | null) => (a && b ? `(${a}/${b})` : undefined);
 
 const norm = (v: string | null | undefined) => (v ?? "").replace(/\s+/g, "").trim();
@@ -120,13 +122,17 @@ export default function App() {
       const who = side === "s" ? "본건" : "사례";
       try {
         const u = await getJson<UnitList>(`/api/building/units?address=${encodeURIComponent(addr)}`);
+        if (u.address) {
+          (side === "s" ? setSAddr : setCAddr)(u.address);
+          unitsAddr.current[side] = u.address;
+        }
         if (!u.dongs.length) {
           setNotices((n) => [...n, `${who}: 구분건물(집합건물) 정보가 없는 주소입니다.`]);
         }
         const first = u.dongs[0]?.dong ?? "";
         (side === "s" ? setSUnits : setCUnits)(u);
         (side === "s" ? setSDong : setCDong)(first);
-        await loadHos(side, address, first);
+        await loadHos(side, u.address || address, first);
         return u;
       } catch (e) {
         unitsAddr.current[side] = "";
@@ -183,6 +189,9 @@ export default function App() {
       ]);
       setSLand(s);
       setCLand(c);
+      // 인식된 주소는 전체 지번 주소로 바꿔 넣음
+      if (s?.jibunAddress) setSAddr(s.jibunAddress);
+      if (c?.jibunAddress) setCAddr(c.jibunAddress);
       s?.errors?.forEach((m) => errs.push(`본건: ${m}`));
       c?.errors?.forEach((m) => errs.push(`사례: ${m}`));
 
@@ -200,6 +209,8 @@ export default function App() {
           });
         };
         const [sb, cb] = await Promise.all([fetchB(sAddr, sDong, sHo, "본건"), fetchB(cAddr, cDong, cHo, "사례")]);
+        sb?.errors?.forEach((m) => errs.push(`본건: ${m}`));
+        cb?.errors?.forEach((m) => errs.push(`사례: ${m}`));
         setSBld(sb);
         setCBld(cb);
         setBijun(null);
@@ -291,8 +302,9 @@ export default function App() {
         id: "ind", title: "개별요인", summaryByLabel: true,
         items: [
           { key: "floor", label: "층수", s: floor(sb), c: floor(cb) },
-          { key: "area", label: "전유면적(㎡)", s: fmtNum(sb?.exclusiveArea), c: fmtNum(cb?.exclusiveArea) },
+          { key: "area", label: "전유면적", s: fmtNum(sb?.exclusiveArea, "㎡"), c: fmtNum(cb?.exclusiveArea, "㎡") },
           { key: "aspect", label: "향", s: null, c: null, manual: true },
+          { key: "aptPrice", label: "공동주택가격", s: fmtApt(sb?.aptPrice), c: fmtApt(cb?.aptPrice) },
         ],
       },
     ];
@@ -536,8 +548,8 @@ export default function App() {
               <colgroup>
                 <col className="c-group" />
                 <col className="c-item" />
-                <col />
-                <col />
+                <col className="c-val" />
+                <col className="c-val" />
                 <col className="c-ratio" />
                 {showBijun && <col className="c-bijun" />}
               </colgroup>

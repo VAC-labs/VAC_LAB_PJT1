@@ -38,6 +38,7 @@ export async function GET(req: Request) {
     const shape = normalizeShape(chr?.shape);
     const data: LandInfo = {
       address: geo.address,
+      jibunAddress: geo.jibunAddress,
       x: geo.x,
       y: geo.y,
       pnu,

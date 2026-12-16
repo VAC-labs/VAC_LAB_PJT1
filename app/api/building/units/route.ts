@@ -14,8 +14,8 @@ export async function GET(req: Request) {
   try {
     const geo = await geocode(address);
     // dong 이 있으면 그 동의 호 목록, 없으면 동 목록만
-    if (dong) return NextResponse.json({ dongs: [{ dong, hos: await hoList(geo, dong) }] });
-    return NextResponse.json({ dongs: (await dongList(geo)).map((d) => ({ dong: d, hos: [] })) });
+    if (dong) return NextResponse.json({ address: geo.jibunAddress, dongs: [{ dong, hos: await hoList(geo, dong) }] });
+    return NextResponse.json({ address: geo.jibunAddress, dongs: (await dongList(geo)).map((d) => ({ dong: d, hos: [] })) });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 502 });
   }
