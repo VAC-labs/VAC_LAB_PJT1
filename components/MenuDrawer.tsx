@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Logo from "./Logo";
-import { COMPANY, MENU } from "@/lib/menu";
+import { BRAND, COMPANY, MENU } from "@/lib/menu";
 
 export default function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   useEffect(() => {
@@ -20,7 +20,7 @@ export default function MenuDrawer({ open, onClose }: { open: boolean; onClose: 
           <Logo size={30} />
           <div>
             <div className="drawer-company">{COMPANY}</div>
-            <div className="drawer-sub">감정평가 업무도구</div>
+            <div className="drawer-sub">{BRAND}</div>
           </div>
           <button className="drawer-close" onClick={onClose} aria-label="메뉴 닫기">
             ×
