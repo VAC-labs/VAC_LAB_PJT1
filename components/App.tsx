@@ -168,8 +168,11 @@ export default function App() {
   }
 
   async function search() {
-    if (!sAddr.trim() || !cAddr.trim()) {
-      setNotices(["본건과 사례의 주소를 입력하세요."]);
+    // 본건·사례 중 하나만 입력해도 조회 (입력한 쪽만)
+    const hasS = !!sAddr.trim();
+    const hasC = !!cAddr.trim();
+    if (!hasS && !hasC) {
+      setNotices(["주소를 입력하세요."]);
       return;
     }
     setLoading(true);
@@ -178,14 +181,18 @@ export default function App() {
     const errs: string[] = [];
     try {
       const [s, c] = await Promise.all([
-        getJson<LandInfo>(`/api/land?address=${encodeURIComponent(sAddr)}`).catch((e) => {
-          errs.push(`본건: ${e.message}`);
-          return null;
-        }),
-        getJson<LandInfo>(`/api/land?address=${encodeURIComponent(cAddr)}`).catch((e) => {
-          errs.push(`사례: ${e.message}`);
-          return null;
-        }),
+        hasS
+          ? getJson<LandInfo>(`/api/land?address=${encodeURIComponent(sAddr)}`).catch((e) => {
+              errs.push(`본건: ${e.message}`);
+              return null;
+            })
+          : null,
+        hasC
+          ? getJson<LandInfo>(`/api/land?address=${encodeURIComponent(cAddr)}`).catch((e) => {
+              errs.push(`사례: ${e.message}`);
+              return null;
+            })
+          : null,
       ]);
       setSLand(s);
       setCLand(c);
@@ -197,6 +204,7 @@ export default function App() {
 
       if (type === "unit") {
         const fetchB = async (addr: string, dong: string, ho: string, who: string) => {
+          if (!addr.trim()) return null;
           if (!ho) {
             errs.push(`${who}: 동·호를 선택하세요.`);
             return null;
@@ -230,6 +238,9 @@ export default function App() {
         });
         if (b?.error) errs.push(`비준표: ${b.error}`);
         setBijun(b);
+      } else {
+        // 한쪽만 조회한 경우 비준표는 비교할 대상이 없음
+        setBijun(null);
       }
     } finally {
       setNotices(errs);
@@ -303,7 +314,6 @@ export default function App() {
         items: [
           { key: "floor", label: "층수", s: floor(sb), c: floor(cb) },
           { key: "area", label: "전유면적", s: fmtNum(sb?.exclusiveArea, "㎡"), c: fmtNum(cb?.exclusiveArea, "㎡") },
-          { key: "aspect", label: "향", s: null, c: null, manual: true },
           { key: "aptPrice", label: "공동주택가격", s: fmtApt(sb?.aptPrice), c: fmtApt(cb?.aptPrice) },
         ],
       },
