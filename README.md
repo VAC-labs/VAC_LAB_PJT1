@@ -76,3 +76,10 @@ Vercel에서 GitHub 저장소를 Import → 환경변수 입력 → Deploy.
    export const MENU_URL = "https://vac-lab-pjt-1.vercel.app/menu.json";
    ```
 3. 새 사이트 주소를 `menu.json`의 해당 항목 `href`에 넣고 푸시합니다. 그러면 새 사이트에서는 그 항목이 "현재"로 표시됩니다.
+
+## 로그인 (VAC lab 공통)
+
+비밀번호 화면은 별도 사이트 **VAC_LAB_LOGIN**(https://github.com/VAC-labs/VAC_LAB_LOGIN)에서 처리합니다.
+- `middleware.ts`: 로그인 쿠키가 없으면 로그인 사이트로 보냄, `/api/*`는 401
+- `app/api/auth/callback/route.ts`: 로그인 사이트가 준 입장권을 확인해 쿠키 저장
+- `lib/sso.ts`: 로그인 사이트 공개키로 입장권 서명 확인. 로그인 사이트 주소는 `LOGIN_URL` 환경변수, 없으면 `public/menu.json`의 `"login"`
