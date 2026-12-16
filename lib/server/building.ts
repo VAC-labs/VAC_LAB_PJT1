@@ -62,7 +62,8 @@ export async function dongList(geo: Geo) {
     if (clean(t.mainAtchGbCdNm) === "부속건축물") continue;
     dongs.add(clean(t.dongNm) || "-");
   }
-  return [...dongs].sort(sortKo);
+  // 동 이름이 있는 건물이 있으면 동 없는 표제부(상가·관리동 등)는 뒤로
+  return [...dongs].sort((a, b) => (a === "-" ? 1 : b === "-" ? -1 : sortKo(a, b)));
 }
 
 /** 선택한 동의 호 목록 (전유부) */
