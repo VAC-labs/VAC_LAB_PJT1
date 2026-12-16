@@ -18,6 +18,8 @@ interface Item {
   /** 목록을 집합으로 비교 (행정조건) */
   setCompare?: boolean;
   bijun?: { value: number | null; note?: string };
+  /** 차이가 있어도 강조하지 않음 */
+  noHighlight?: boolean;
   /** 한 칸에 여러 상자로 나눠 보여줄 세부 항목 (획지조건: 형상·접면·고저) */
   parts?: Item[];
 }
@@ -217,7 +219,7 @@ export default function App() {
           }],
         },
         { id: "admin", title: "행정조건", items: [{ key: "admin", s: admin(s), c: admin(c), setCompare: true }], tall: true, noSummaryDetail: true },
-        { id: "etc", title: "기타조건", items: [{ key: "price", s: fmtPrice(s?.price ?? null), c: fmtPrice(c?.price ?? null) }] },
+        { id: "etc", title: "기타조건", items: [{ key: "price", s: fmtPrice(s?.price ?? null), c: fmtPrice(c?.price ?? null), noHighlight: true }] },
       ];
     }
     const sb = sBld;
@@ -275,7 +277,7 @@ export default function App() {
       const s = lines(shown(item, "s"));
       const c = lines(shown(item, "c"));
       const none = { s: s.map(() => false), c: c.map(() => false), any: false };
-      if (!s.length || !c.length) return none;
+      if (!s.length || !c.length || item.noHighlight) return none;
       // 비준표 배율이 1.00이면 차이로 보지 않음
       if (item.bijun?.value != null && Math.abs(item.bijun.value - 1) < 0.005) return none;
       if (item.setCompare) {
@@ -524,14 +526,18 @@ export default function App() {
                       )}
                       {showBijun && (
                         <td className="bijun">
-                          {(item.parts ?? [item])
-                            .filter((p) => p.bijun?.value != null && Math.abs(p.bijun.value - 1) >= 0.005)
-                            .map((p) => (
-                              <div className="bijun-val" key={p.key}>
-                                <strong>{p.bijun!.value!.toFixed(2)}</strong>
-                                {p.bijun!.note && <span>{p.bijun!.note}</span>}
-                              </div>
-                            ))}
+                          <div className={item.parts ? "bijun-multi" : ""}>
+                            {(item.parts ?? [item]).map((p) =>
+                              p.bijun?.value != null && Math.abs(p.bijun.value - 1) >= 0.005 ? (
+                                <div className="bijun-val" key={p.key}>
+                                  <strong>{p.bijun.value.toFixed(2)}</strong>
+                                  {p.bijun.note && <span>{p.bijun.note}</span>}
+                                </div>
+                              ) : (
+                                <div key={p.key} />
+                              )
+                            )}
+                          </div>
                         </td>
                       )}
                     </tr>

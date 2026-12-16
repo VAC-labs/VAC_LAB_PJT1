@@ -76,7 +76,7 @@ export function mockBijun(): BijunResult {
     year: "2026",
     giyuk: "상업지역",
     road: 0.95,
-    side: 1.0,
+    side: 1.15,
     shape: 0.98,
     height: 1.0,
     useSit: 1.0,
