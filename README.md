@@ -49,3 +49,30 @@ npm run dev
 
 Vercel에서 GitHub 저장소를 Import → 환경변수 입력 → Deploy.
 서버 함수는 `vercel.json`에서 서울 리전(`icn1`)으로 고정되어 있습니다(국내 공공 API 접속 안정성).
+
+## 공통 메뉴 (다른 사이트에서 재사용)
+
+로고를 누르면 열리는 메뉴는 **`public/menu.json` 한 파일**에서 관리합니다.
+배포 후 주소: `https://vac-lab-pjt-1.vercel.app/menu.json` (CORS 허용, 1분 캐시)
+
+- 메뉴를 고치려면 이 파일만 수정해 `main`에 푸시하면 됩니다. 이 파일을 불러가는 모든 사이트에 약 1분 안에 반영됩니다.
+- `href`가 비어 있으면 "준비 중", 지금 사이트 주소(호스트)와 같으면 "현재"로 표시됩니다.
+- 로고 이미지도 `https://vac-lab-pjt-1.vercel.app/logo.png`로 공유됩니다.
+
+```json
+{
+  "company": "밸류맵감정평가법인",
+  "brand": "VAC lab.",
+  "logo": "https://vac-lab-pjt-1.vercel.app/logo.png",
+  "items": [{ "category": "부동산", "title": "권리분석", "href": "https://..." }]
+}
+```
+
+### 새 사이트에서 쓰는 법 (Next.js / React)
+
+1. 이 저장소의 `components/MenuDrawer.tsx`, `lib/menu.ts`, `app/globals.css`의 `/* ── 메뉴 드로워 ── */` 부분을 복사합니다.
+2. `lib/menu.ts`의 `MENU_URL`을 절대 주소로 바꿉니다.
+   ```ts
+   export const MENU_URL = "https://vac-lab-pjt-1.vercel.app/menu.json";
+   ```
+3. 새 사이트 주소를 `menu.json`의 해당 항목 `href`에 넣고 푸시합니다. 그러면 새 사이트에서는 그 항목이 "현재"로 표시됩니다.

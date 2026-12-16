@@ -1,24 +1,32 @@
 /**
- * 로고 클릭 시 열리는 사이트 메뉴.
- * href 를 채우면 링크가 활성화됩니다. 비워 두면 "준비 중"으로 표시됩니다.
- * current: true 는 지금 이 사이트입니다.
+ * 공통 메뉴는 public/menu.json 하나에서 관리합니다.
+ * (https://vac-lab-pjt-1.vercel.app/menu.json — 다른 사이트도 이 주소를 불러가 씁니다)
+ * href 가 비어 있으면 "준비 중", 지금 사이트 주소와 같으면 "현재"로 표시됩니다.
  */
 export interface MenuItem {
-  category: "부동산" | "토지" | "건물";
+  category: string;
   title: string;
   href: string;
-  current?: boolean;
 }
 
-export const MENU: MenuItem[] = [
-  { category: "부동산", title: "권리분석", href: "" },
-  { category: "부동산", title: "실거래가 분석", href: "" },
-  { category: "부동산", title: "가치형성요인 비교", href: "/", current: true },
-  { category: "토지", title: "지적 개황도", href: "" },
-  { category: "토지", title: "상세 위치도", href: "" },
-  { category: "건물", title: "재조달원가 분석", href: "" },
-  { category: "건물", title: "제시외건물 분석", href: "" },
-];
+export interface MenuData {
+  company: string;
+  brand: string;
+  logo?: string;
+  items: MenuItem[];
+}
+
+export const MENU_URL = "/menu.json";
+
+/** 메뉴 항목이 지금 보고 있는 사이트인지 (호스트 기준) */
+export function isCurrentSite(href: string) {
+  if (!href || typeof window === "undefined") return false;
+  try {
+    return new URL(href, window.location.href).host === window.location.host;
+  } catch {
+    return false;
+  }
+}
 
 export const COMPANY = "밸류맵감정평가법인";
 /** 메뉴 드로워 부제 */
