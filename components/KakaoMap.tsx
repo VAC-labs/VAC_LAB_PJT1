@@ -53,7 +53,7 @@ export default function KakaoMap({ subject, compare }: { subject: Pt; compare: P
         if (!alive || !box.current || map.current) return;
         const k = window.kakao.maps;
         map.current = new k.Map(box.current, { center: new k.LatLng(DEFAULT.y, DEFAULT.x), level: BASE_LEVEL });
-        map.current.addControl(new k.ZoomControl(), k.ControlPosition.TOPLEFT);
+        map.current.addControl(new k.ZoomControl(), k.ControlPosition.BOTTOMRIGHT);
         draw();
       })
       .catch((e) => alive && setError(e.message));

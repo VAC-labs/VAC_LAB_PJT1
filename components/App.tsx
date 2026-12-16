@@ -18,6 +18,8 @@ interface Item {
   /** 목록을 집합으로 비교 (행정조건) */
   setCompare?: boolean;
   bijun?: { value: number | null; note?: string };
+  /** 한 칸에 여러 상자로 나눠 보여줄 세부 항목 (획지조건: 형상·접면·고저) */
+  parts?: Item[];
 }
 interface Group {
   id: string;
@@ -205,11 +207,14 @@ export default function App() {
         },
         {
           id: "lot", title: "획지조건",
-          items: [
-            { key: "shape", label: "형상", s: s?.shape ?? null, c: c?.shape ?? null, bijun: { value: bijun?.shape ?? null, note: pair(s?.shapeKey, c?.shapeKey) } },
-            { key: "side", label: "접면", s: s?.roadSide ?? null, c: c?.roadSide ?? null, bijun: { value: bijun?.side ?? null, note: pair(s?.roadKey, c?.roadKey) } },
-            { key: "height", label: "고저", s: s?.height ?? null, c: c?.height ?? null, bijun: { value: bijun?.height ?? null, note: pair(s?.height, c?.height) } },
-          ],
+          items: [{
+            key: "lot", s: null, c: null,
+            parts: [
+              { key: "shape", s: s?.shape ?? null, c: c?.shape ?? null, bijun: { value: bijun?.shape ?? null, note: pair(s?.shapeKey, c?.shapeKey) } },
+              { key: "side", s: s?.roadSide ?? null, c: c?.roadSide ?? null, bijun: { value: bijun?.side ?? null, note: pair(s?.roadKey, c?.roadKey) } },
+              { key: "height", s: s?.height ?? null, c: c?.height ?? null, bijun: { value: bijun?.height ?? null, note: pair(s?.height, c?.height) } },
+            ],
+          }],
         },
         { id: "admin", title: "행정조건", items: [{ key: "admin", s: admin(s), c: admin(c), setCompare: true }], tall: true, noSummaryDetail: true },
         { id: "etc", title: "기타조건", items: [{ key: "price", s: fmtPrice(s?.price ?? null), c: fmtPrice(c?.price ?? null) }] },
@@ -262,7 +267,11 @@ export default function App() {
 
   /** 본건·사례 차이: 줄 단위 true = 다름 */
   const diffOf = useCallback(
-    (item: Item) => {
+    (item: Item): { s: boolean[]; c: boolean[]; any: boolean } => {
+      if (item.parts) {
+        const any = item.parts.some((p) => diffOf(p).any);
+        return { s: [any], c: [any], any };
+      }
       const s = lines(shown(item, "s"));
       const c = lines(shown(item, "c"));
       const none = { s: s.map(() => false), c: c.map(() => false), any: false };
@@ -298,7 +307,7 @@ export default function App() {
     for (const g of groups) {
       const v = verdict(ratioOf(g.id));
       if (v === "대등") continue;
-      const changed = g.items.filter((it) => diffOf(it).any);
+      const changed = g.items.flatMap((it) => it.parts ?? [it]).filter((it) => diffOf(it).any);
       let detail = "";
       if (!g.noSummaryDetail && changed.length) {
         if (g.summaryByLabel) detail = `(${changed.map((it) => it.label).join("·")})`;
@@ -337,7 +346,8 @@ export default function App() {
     setTimeout(() => setCopied(false), 1200);
   }
 
-  function renderCell(item: Item, side: "s" | "c") {
+  function renderCell(item: Item, side: "s" | "c"): React.ReactNode {
+    if (item.parts) return <div className="multi">{item.parts.map((p) => <div key={p.key}>{renderCell(p, side)}</div>)}</div>;
     const v = side === "s" ? item.s : item.c;
     const d = diffOf(item);
     const flags = side === "s" ? d.s : d.c;
@@ -514,12 +524,14 @@ export default function App() {
                       )}
                       {showBijun && (
                         <td className="bijun">
-                          {item.bijun?.value != null && Math.abs(item.bijun.value - 1) >= 0.005 ? (
-                            <div className="bijun-val">
-                              <strong>{item.bijun.value.toFixed(2)}</strong>
-                              {item.bijun.note && <span>{item.bijun.note}</span>}
-                            </div>
-                          ) : null}
+                          {(item.parts ?? [item])
+                            .filter((p) => p.bijun?.value != null && Math.abs(p.bijun.value - 1) >= 0.005)
+                            .map((p) => (
+                              <div className="bijun-val" key={p.key}>
+                                <strong>{p.bijun!.value!.toFixed(2)}</strong>
+                                {p.bijun!.note && <span>{p.bijun!.note}</span>}
+                              </div>
+                            ))}
                         </td>
                       )}
                     </tr>
