@@ -98,6 +98,16 @@ export default function KakaoMap({ subject, compare }: { subject: Pt; compare: P
     }
   }
 
+  useEffect(() => {
+    const onRelayout = () => {
+      if (!map.current) return;
+      map.current.relayout();
+      draw();
+    };
+    window.addEventListener("vac:relayout", onRelayout);
+    return () => window.removeEventListener("vac:relayout", onRelayout);
+  });
+
   useEffect(draw, [subject?.x, subject?.y, compare?.x, compare?.y, subject?.parcel, compare?.parcel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

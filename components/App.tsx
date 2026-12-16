@@ -249,7 +249,10 @@ export default function App() {
     (item: Item) => {
       const s = lines(shown(item, "s"));
       const c = lines(shown(item, "c"));
-      if (!s.length || !c.length) return { s: s.map(() => false), c: c.map(() => false), any: false };
+      const none = { s: s.map(() => false), c: c.map(() => false), any: false };
+      if (!s.length || !c.length) return none;
+      // 비준표 배율이 1.00이면 차이로 보지 않음
+      if (item.bijun?.value != null && Math.abs(item.bijun.value - 1) < 0.005) return none;
       if (item.setCompare) {
         const sSet = new Set(s.map((t) => norm(t)));
         const cSet = new Set(c.map((t) => norm(t)));
@@ -257,9 +260,9 @@ export default function App() {
         const cd = c.map((t) => !sSet.has(norm(t)));
         return { s: sd, c: cd, any: sd.some(Boolean) || cd.some(Boolean) };
       }
-      const n = Math.max(s.length, c.length);
-      const d = Array.from({ length: n }, (_, i) => norm(s[i]) !== norm(c[i]));
-      return { s: s.map((_, i) => d[i]), c: c.map((_, i) => d[i]), any: d.some(Boolean) };
+      // 여러 줄 값(거리·공시지가 등)은 하나라도 다르면 칸 전체를 강조
+      const any = s.length !== c.length || s.some((t, i) => norm(t) !== norm(c[i]));
+      return { s: s.map(() => any), c: c.map(() => any), any };
     },
     [shown]
   );
@@ -301,6 +304,17 @@ export default function App() {
 
   const summaryText = summaryEdit && summaryEdit.base === summary ? summaryEdit.text : summary;
 
+  /** A4 세로: 지도 크기를 인쇄용으로 맞춘 뒤 타일이 그려지면 인쇄 */
+  async function exportPdf() {
+    const root = document.documentElement;
+    root.classList.add("printing");
+    window.dispatchEvent(new Event("vac:relayout"));
+    await new Promise((r) => setTimeout(r, 900));
+    window.print();
+    root.classList.remove("printing");
+    window.dispatchEvent(new Event("vac:relayout"));
+  }
+
   function copySummary() {
     navigator.clipboard?.writeText(summaryText);
     setCopied(true);
@@ -312,9 +326,23 @@ export default function App() {
     const d = diffOf(item);
     const flags = side === "s" ? d.s : d.c;
     if (Array.isArray(v)) {
+      if (item.setCompare) {
+        return (
+          <div className="cell-box list inline">
+            {v.length
+              ? v.map((t, i) => (
+                  <span key={t + i}>
+                    <span className={flags[i] ? "diff" : ""}>{t}</span>
+                    {i < v.length - 1 ? ", " : ""}
+                  </span>
+                ))
+              : <span className="muted">-</span>}
+          </div>
+        );
+      }
       return (
-        <div className={`cell-box list ${!item.setCompare ? "center" : ""}`}>
-          {v.length ? v.map((t, i) => <div key={t + i} className={flags[i] ? "diff" : ""}>{t}</div>) : <span className="muted">-</span>}
+        <div className={`cell-box list center ${flags.some(Boolean) ? "diff" : ""}`}>
+          {v.length ? v.map((t, i) => <div key={t + i}>{t}</div>) : <span className="muted">-</span>}
         </div>
       );
     }
@@ -384,7 +412,7 @@ export default function App() {
         <button className="btn-primary" onClick={search} disabled={loading}>
           {loading ? "조회 중…" : "위치 조회"}
         </button>
-        <button className="btn-pdf" onClick={() => window.print()}>
+        <button className="btn-pdf" onClick={exportPdf}>
           <svg width="16" height="18" viewBox="0 0 18 20" aria-hidden="true">
             <path d="M3 1h8l5 5v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" fill="#fff" stroke="#c0392b" strokeWidth="1.4" />
             <rect x="0.5" y="10" width="12" height="6" rx="1" fill="#e03131" />
@@ -427,6 +455,7 @@ export default function App() {
               <tbody>
                 {groups.map((g) => {
                   const single = g.items.length === 1 && !g.items[0].label;
+                  const groupDiff = g.items.some((it) => diffOf(it).any);
                   return g.items.map((item, i) => (
                     <tr key={`${g.id}-${item.key}`} className={`${i === 0 ? "g-first" : ""} ${g.tall ? "tall" : ""}`}>
                       {single ? (
@@ -442,7 +471,7 @@ export default function App() {
                       {i === 0 && (
                         <td className="ratio" rowSpan={g.items.length}>
                           <input
-                            className={`ratio-input ${touched[g.id] ? "" : "pending"}`}
+                            className={`ratio-input ${groupDiff && !touched[g.id] ? "pending" : ""}`}
                             inputMode="decimal"
                             value={ratios[g.id] ?? "1.00"}
                             onChange={(e) => {
@@ -458,7 +487,7 @@ export default function App() {
                       )}
                       {showBijun && (
                         <td className="bijun">
-                          {item.bijun?.value != null ? (
+                          {item.bijun?.value != null && Math.abs(item.bijun.value - 1) >= 0.005 ? (
                             <div className="bijun-val">
                               <strong>{item.bijun.value.toFixed(2)}</strong>
                               {item.bijun.note && <span>{item.bijun.note}</span>}
