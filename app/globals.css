@@ -132,8 +132,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ── 지도 ── */
 .map-wrap, .map { position: absolute; inset: 0; }
-.map-toggle { position: absolute; top: 18px; right: 14px; z-index: 5; height: 34px; padding: 0 14px; border: 1px solid #d1d5db; background: #fff; border-radius: 4px; cursor: pointer; font-size: 13px; color: var(--muted); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
-.map-toggle.on { color: #fff; background: var(--blue); border-color: var(--blue); }
+.map-seg { position: absolute; top: 14px; right: 14px; z-index: 5; display: flex; padding: 3px; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.map-seg button { height: 30px; min-width: 52px; padding: 0 12px; border: 0; background: none; border-radius: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.map-seg button:hover { color: var(--ink); }
+.map-seg button.on { background: var(--blue); color: #fff; font-weight: 600; }
 .map-empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: repeating-linear-gradient(45deg, #f3f4f6 0 12px, #eef0f3 12px 24px); color: var(--muted); font-size: 13px; padding: 24px; }
 .map-empty-title { font-weight: 700; color: var(--ink-2); font-size: 15px; margin-bottom: 6px; }
 .map-pin { position: relative; padding: 7px 12px; border-radius: 6px; color: #fff; font-weight: 700; font-size: 14px; box-shadow: 0 2px 6px rgba(0,0,0,.25); white-space: nowrap; }
@@ -190,7 +192,7 @@ a.drawer-item:hover { background: #f3f6fc; }
   .search-side { display: none; }
   .searchbar .addr { flex: 1; min-width: 0; max-width: none; height: 32px; font-size: 12px; }
   .searchbar .sel { height: 32px; font-size: 12px; }
-  .sel.type, .searchbar .btn-primary, .btn-pdf, .drawer-root, .copy, .map-toggle, .notices, .demo { display: none !important; }
+  .sel.type, .searchbar .btn-primary, .btn-pdf, .drawer-root, .copy, .map-seg, .notices, .demo { display: none !important; }
   .left { order: 4; overflow: visible; padding: 0; background: #fff; border: 0; }
   .section-head h2 { font-size: 14px; margin: 4px 0 8px; }
   .cmp { font-size: 11.5px; }

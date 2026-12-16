@@ -42,7 +42,7 @@ export default function KakaoMap({ subject, compare }: { subject: Pt; compare: P
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const overlays = useRef<any[]>([]);
-  const [cadastral, setCadastral] = useState(false);
+  const [mode, setMode] = useState<"normal" | "sky" | "cadastral">("normal");
   const [error, setError] = useState<string | null>(KEY ? null : "NEXT_PUBLIC_KAKAO_JS_KEY 가 설정되지 않아 지도를 표시할 수 없습니다.");
 
   useEffect(() => {
@@ -110,12 +110,14 @@ export default function KakaoMap({ subject, compare }: { subject: Pt; compare: P
 
   useEffect(draw, [subject?.x, subject?.y, compare?.x, compare?.y, subject?.parcel, compare?.parcel]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 일반 = 지도, 위성 = 위성+라벨, 지적 = 지도+지적편집도
   useEffect(() => {
     const k = window.kakao?.maps;
     if (!k || !map.current) return;
-    if (cadastral) map.current.addOverlayMapTypeId(k.MapTypeId.USE_DISTRICT);
+    map.current.setMapTypeId(mode === "sky" ? k.MapTypeId.HYBRID : k.MapTypeId.ROADMAP);
+    if (mode === "cadastral") map.current.addOverlayMapTypeId(k.MapTypeId.USE_DISTRICT);
     else map.current.removeOverlayMapTypeId(k.MapTypeId.USE_DISTRICT);
-  }, [cadastral]);
+  }, [mode]);
 
   return (
     <div className="map-wrap">
@@ -126,9 +128,13 @@ export default function KakaoMap({ subject, compare }: { subject: Pt; compare: P
           <p>{error}</p>
         </div>
       ) : (
-        <button className={`map-toggle ${cadastral ? "on" : ""}`} onClick={() => setCadastral((v) => !v)}>
-          지적도
-        </button>
+        <div className="map-seg" role="group" aria-label="지도 종류">
+          {([["normal", "일반"], ["sky", "위성"], ["cadastral", "지적"]] as const).map(([v, label]) => (
+            <button key={v} className={mode === v ? "on" : ""} aria-pressed={mode === v} onClick={() => setMode(v)}>
+              {label}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );
