@@ -13,7 +13,7 @@ async function call(op: string, geo: Geo, extra: Record<string, string> = {}) {
     bun: geo.bun.padStart(4, "0"),
     ji: geo.ji.padStart(4, "0"),
     _type: "json",
-    numOfRows: "1000",
+    numOfRows: "100",
     pageNo: "1",
     ...extra,
   });
@@ -32,11 +32,16 @@ async function call(op: string, geo: Geo, extra: Record<string, string> = {}) {
   return { list, total: Number(body?.totalCount || list.length) };
 }
 
+/** 한 페이지 최대 100건 → 나머지 페이지를 10개씩 병렬 조회 (최대 200페이지) */
 async function callAll(op: string, geo: Geo, extra: Record<string, string> = {}) {
   const first = await call(op, geo, extra);
   const all = [...first.list];
-  const pages = Math.min(Math.ceil(first.total / 1000), 10);
-  for (let p = 2; p <= pages; p++) all.push(...(await call(op, geo, { ...extra, pageNo: String(p) })).list);
+  const pages = Math.min(Math.ceil(first.total / 100), 200);
+  for (let start = 2; start <= pages; start += 10) {
+    const batch = [];
+    for (let p = start; p < start + 10 && p <= pages; p++) batch.push(call(op, geo, { ...extra, pageNo: String(p) }));
+    for (const res of await Promise.all(batch)) all.push(...res.list);
+  }
   return all;
 }
 
@@ -61,7 +66,11 @@ export async function unitList(geo: Geo) {
 
 /** 표제부 + 전유공용면적 → 건물요인·개별요인 */
 export async function buildingDetail(geo: Geo, dong: string, ho: string) {
-  const titles = await callAll("getBrTitleInfo", geo);
+  const [titles, recaps] = await Promise.all([
+    callAll("getBrTitleInfo", geo),
+    callAll("getBrRecapTitleInfo", geo).catch(() => []),
+  ]);
+  const recap = recaps[0];
   const d = dong === "-" ? "" : dong;
   const title =
     titles.find((t) => clean(t.dongNm) === d) ||
@@ -76,9 +85,9 @@ export async function buildingDetail(geo: Geo, dong: string, ho: string) {
   const floorRow = excl[0] || mine[0];
 
   const num = (v: unknown) => (v === undefined || v === null || v === "" ? 0 : Number(v));
-  const parking = title
-    ? num(title.indrMechUtcnt) + num(title.indrAutoUtcnt) + num(title.oudrMechUtcnt) + num(title.oudrAutoUtcnt)
-    : null;
+  const pk = (t: any) => num(t.indrMechUtcnt) + num(t.indrAutoUtcnt) + num(t.oudrMechUtcnt) + num(t.oudrAutoUtcnt);
+  // 단지 전체 규모는 총괄표제부 우선, 없으면 동 표제부
+  const parking = (recap && (num(recap.totPkngCnt) || pk(recap))) || (title ? pk(title) : null) || null;
   const elevators = title ? num(title.rideUseElvtCnt) + num(title.emgenUseElvtCnt) : null;
   const apr = clean(title?.useAprDay);
 
@@ -93,7 +102,7 @@ export async function buildingDetail(geo: Geo, dong: string, ho: string) {
     structure: clean(title?.strctCdNm) || null,
     purpose: clean(title?.mainPurpsCdNm) || null,
     approvalDate: apr.length === 8 ? `${apr.slice(0, 4)}-${apr.slice(4, 6)}-${apr.slice(6, 8)}` : apr || null,
-    households: title ? num(title.hhldCnt) || num(title.hoCnt) || null : null,
+    households: (recap && num(recap.hhldCnt)) || (title ? num(title.hhldCnt) || num(title.hoCnt) || null : null),
     parking,
     elevators,
     floor,
