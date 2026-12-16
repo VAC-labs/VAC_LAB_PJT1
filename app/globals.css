@@ -191,7 +191,8 @@ a.drawer-item:hover { background: #f3f6fc; }
 .drawer-title { flex: 1; }
 .drawer-badge { font-size: 11px; font-weight: 700; color: #fff; background: var(--blue); padding: 2px 7px; border-radius: 10px; }
 .drawer-soon { font-size: 11px; color: #9ca3af; }
-.drawer-arrow { color: #9ca3af; font-size: 13px; }
+.drawer-arrow { color: #9ca3af; font-size: 15px; transition: transform .15s, color .15s; }
+a.drawer-item:hover .drawer-arrow { color: var(--blue); transform: translateX(3px); }
 
 /* ── PDF(인쇄): A4 세로, 제목 → 지도 → 주소 → 표 ── */
 @media print {

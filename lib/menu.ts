@@ -1,7 +1,7 @@
 /**
  * 공통 메뉴는 public/menu.json 하나에서 관리합니다.
  * (https://vac-lab-pjt-1.vercel.app/menu.json — 다른 사이트도 이 주소를 불러가 씁니다)
- * href 가 비어 있으면 "준비 중", 지금 사이트 주소와 같으면 "현재"로 표시됩니다.
+ * 지금 사이트 주소와 같으면 "현재", 나머지는 화살표(→)로 표시되고 같은 창에서 열립니다. href 가 비어 있으면 눌러도 이동하지 않습니다.
  */
 export interface MenuItem {
   category: string;

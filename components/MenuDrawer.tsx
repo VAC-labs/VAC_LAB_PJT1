@@ -46,13 +46,7 @@ export default function MenuDrawer({ open, onClose }: { open: boolean; onClose: 
                 <span className="drawer-num">{i + 1}</span>
                 <span className={`drawer-tag tag-${m.category}`}>{m.category}</span>
                 <span className="drawer-title">{m.title}</span>
-                {current ? (
-                  <span className="drawer-badge">현재</span>
-                ) : !m.href ? (
-                  <span className="drawer-soon">준비 중</span>
-                ) : (
-                  <span className="drawer-arrow">↗</span>
-                )}
+                {current ? <span className="drawer-badge">현재</span> : <span className="drawer-arrow">→</span>}
               </>
             );
             return (
@@ -62,7 +56,7 @@ export default function MenuDrawer({ open, onClose }: { open: boolean; onClose: 
                     {body}
                   </a>
                 ) : m.href ? (
-                  <a className="drawer-item" href={m.href} target="_blank" rel="noopener noreferrer">
+                  <a className="drawer-item" href={m.href}>
                     {body}
                   </a>
                 ) : (
