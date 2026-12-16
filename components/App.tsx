@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import Logo from "./Logo";
 import MenuDrawer from "./MenuDrawer";
 import KakaoMap from "./KakaoMap";
-import { COMPANY } from "@/lib/menu";
+import { BRAND } from "@/lib/menu";
 import { roadBaseKey, totalSentence, verdict } from "@/lib/normalize";
 import type { BijunResult, BuildingInfo, LandInfo, PropertyType, UnitList } from "@/lib/types";
 
@@ -355,7 +355,7 @@ export default function App() {
         </button>
         <div className="divider" />
         <h1>부동산 가치형성요인 비교</h1>
-        <div className="company">{COMPANY}</div>
+        <div className="company">{BRAND}</div>
       </header>
 
       <div className="searchbar">

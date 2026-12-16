@@ -21,3 +21,5 @@ export const MENU: MenuItem[] = [
 ];
 
 export const COMPANY = "밸류맵감정평가법인";
+/** 상단 바 우측 표기 */
+export const BRAND = "VAC lab";
